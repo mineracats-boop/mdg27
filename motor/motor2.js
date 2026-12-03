@@ -351,9 +351,9 @@
   function flushPose(a) { if (a.pd) { a.pd = false; a.mixer.update(0); } }
   function rmAt(m, t) { const r = m.rm; if (!r) return [0, 0]; const f = clamp(t * 15, 0, r.length - 1), i = Math.floor(f), j = Math.min(r.length - 1, i + 1), u = f - i; return [lerp(r[i][0], r[j][0], u), lerp(r[i][1], r[j][1], u)]; }
   function yawAt(m, t) { const r = m.yawC; if (!r) return 0; const f = clamp(t * 15, 0, r.length - 1), i = Math.floor(f), j = Math.min(r.length - 1, i + 1); return lerp(r[i], r[j], f - i); }
-  function startOne(a, n, o = {}) { const m = META[n]; if (!m) return null; a.one = Object.assign({ n, t: o.t0 || 0, ts: o.ts || 1, m, h0: a.h, rmPrev: rmAt(m, o.t0 || 0), yawPrev: yawAt(m, o.t0 || 0) }, o); return a.one; }
+  function startOne(a, n, o = {}) { const m = META[n]; if (!m) return null; if (!(o.fadeIn >= .1)) o.fadeIn = Math.max(o.fadeIn || .12, .1);   /* entrada a la animación más suave (antes había saltos de 1-2 fotogramas) */ a.one = Object.assign({ n, t: o.t0 || 0, ts: o.ts || 1, m, h0: a.h, rmPrev: rmAt(m, o.t0 || 0), yawPrev: yawAt(m, o.t0 || 0) }, o); return a.one; }
   function stepOne(a, dt) {
-    const o = a.one; if (!o) { a.oneW = Math.max(0, a.oneW - dt / .18); return; }
+    const o = a.one; if (!o) { a.oneW = Math.max(0, a.oneW - dt / .24); return; }
     if (o.freezeAt != null && o.t >= o.freezeAt) { o.t = o.freezeAt; o.ts = 0; }
     a.oneW = Math.min(1, a.oneW + dt / (o.fadeIn || .1));
     o.t += dt * o.ts; const end = o.end || o.m.dur;
@@ -369,7 +369,9 @@
     if (o.onT && !o.fired && o.t >= o.onT) { o.fired = true; o.on(); }
     if (o.t >= end - (o.fadeOut || .15) * o.ts && (!o.onT || o.fired)) { a.lastOne = o; a.one = null; if (o.after) o.after(); }
   }
-  function place(a) { a.wrap.position.copy(P3(a.x, a.y, 0)); a.wrap.rotation.set(0, -a.h + Math.PI / 2, 0, "YXZ"); a.inner.rotation.z = a.leanT && a.leanT.until > simT ? lerp(a.inner.rotation.z, a.leanT.v, .35) : a.lean; }
+  // giro visual suave: el cuerpo sigue a la dirección real en unas centésimas en vez de girar de golpe (la física no cambia)
+  function place(a, dt = 0) { if (a.vh == null || !dt) a.vh = a.h; else a.vh += angD(a.vh, a.h) * (1 - Math.exp(-dt * (a.one ? 20 : 13)));
+    a.wrap.position.copy(P3(a.x, a.y, 0)); a.wrap.rotation.set(0, -a.vh + Math.PI / 2, 0, "YXZ"); a.inner.rotation.z = a.leanT && a.leanT.until > simT ? lerp(a.inner.rotation.z, a.leanT.v, .35) : a.lean; }
 
   /* ---------- equipos ---------- */
   const TEAMS = [ { name: "MDG27", short: "MDG", kit: ["#c8102e", "#f4f4f4"], gkModel: "gn01", score: 0, stats: { sh: 0, ont: 0, pa: 0, pc: 0, fo: 0, co: 0, off: 0, pos: 0 } },
@@ -2035,7 +2037,7 @@
       later(.2, () => applause(6, 1.3)); }
     C.t += dt; M.crowdEx = 1; if (CROWD) { CROWD.U.uT.value += dt; CROWD.U.uEx.value = 1; CROWD.U.uExT.value.set(1, 1); } crowdSound(); if ((C.ap = (C.ap || 0) - dt) <= 0) { C.ap = 5 + Math.random() * 2; applause(5, 1.2); }
     const rt = (performance.now() - (C.t0 || (C.t0 = performance.now()))) / 1000; if (rt > 2.2) document.body.classList.add("celebT"); if (rt > 5) document.body.classList.add("celebB");
-    if (!C.pre) for (const q of team(1)) { if (!q.one) { const n = Math.random() < .5 && META.Defeat ? "Defeat" : "Disappointed"; startOne(q, n, { ts: .8 + Math.random() * .3, t0: Math.random() * 1.5, end: META[n].dur, rootScale: 0, h0: q.h, fadeIn: .4 }); } stepOne(q, dt); pose(q, dt, FWD); place(q); }
+    if (!C.pre) for (const q of team(1)) { if (!q.one) { const n = Math.random() < .5 && META.Defeat ? "Defeat" : "Disappointed"; startOne(q, n, { ts: .8 + Math.random() * .3, t0: Math.random() * 1.5, end: META[n].dur, rootScale: 0, h0: q.h, fadeIn: .4 }); } stepOne(q, dt); pose(q, dt, FWD); place(q, dt); }
     for (const q of T0) { if (C.pre && q !== C.cap) continue; if (!q.one) { const n = C.pre ? ["Happy", "Clapping", "Pointing", "StandingCheering", "FistPump"].filter(x => META[x])[(C.pn = (C.pn || 0) + 1) % 5] || "Happy" : q === C.cap ? (C.capN = C.capN === "Victory" ? "StandingCheering" : "Victory") : CEL_A[Math.random() * CEL_A.length | 0]; startOne(q, n, { ts: .9 + Math.random() * .25, t0: q === C.cap ? 0 : Math.random() * .6, end: META[n].dur, rootScale: 0, h0: q.h, fadeIn: .3 }); }
       stepOne(q, dt); q.x = clamp(q.x, 1, L - 1); pose(q, dt, FWD); place(q); if (C.H) q.wrap.position.y += C.H; }
     if (C.tro) { const cp = C.cap; flushPose(cp); cp.hands[0].getWorldPosition(hv); cp.hands[1].getWorldPosition(hv2); hv.add(hv2).multiplyScalar(.5); const up = Math.min(1, C.t / .6);
@@ -2049,7 +2051,7 @@
     const u = R.t / R.dur, e = u * u * (3 - 2 * u), a = Math.PI * lerp(.9, .38, e), h = lerp(24, 12, e); $("#msg").style.opacity = 0;
     const ik = STREET ? .42 : 1; cam.position.set(Math.cos(a) * 50 * ik, h * (STREET ? .6 : 1), Math.sin(a) * lerp(22, 34, e) * ik + 2); cam.lookAt(lerp(-10, 0, e) * ik, lerp(9, 1, e) * ik, lerp(-30, 0, e) * ik); if (cam.fov !== 52) { cam.fov = 52; cam.updateProjectionMatrix(); }
     M.crowdEx = Math.max(M.crowdEx || 0, .35); if (CROWD) { CROWD.U.uT.value += dt; CROWD.U.uEx.value = M.crowdEx; const gk = M.goalTeam != null && simT - M.goalT < 14, e = M.crowdEx; CROWD.U.uExT.value.set(gk ? (M.goalTeam === 0 ? e : Math.min(e, .08)) : e, gk ? (M.goalTeam === 1 ? e : Math.min(e, .08)) : e); } crowdSound();
-    for (const p of P) { pose(p, dt, p.gk ? GKT : FWD); place(p); } for (const a of OFF) { pose(a, dt, FWD); place(a); } }
+    for (const p of P) { pose(p, dt, p.gk ? GKT : FWD); place(p, dt); } for (const a of OFF) { pose(a, dt, FWD); place(a, dt); } }
   /* ---------- pausa (Esc / Start): reanudar, cámara, controles, salir ---------- */
   const pz = document.createElement("div"); Object.assign(pz.style, { position: "fixed", inset: 0, display: "none", placeItems: "center", alignContent: "center", gap: "10px", background: "radial-gradient(ellipse at center,#14213de6,#050a14f2)", zIndex: 20, textAlign: "center", backdropFilter: "blur(4px)", overflowY: "auto", padding: "16px 0" }); if (innerHeight < 560) pz.style.gridTemplateColumns = innerHeight < 480 ? "repeat(3,auto)" : "repeat(2,auto)"; const PZS = innerHeight < 480;   // móvil apaisado: botones más pequeños para que quepa todo
   const camNames = ["DLS", "Tele", "Tele alta", "Cercana"]; M.camMode = +(localStorage.getItem && (() => { try { return localStorage.getItem("mdg27cam2"); } catch (e) { return 0; } })()) || 0;
@@ -2113,7 +2115,7 @@
       NET.bt = [S2.b[0], S2.b[1], S2.b[2]]; }
     const k = Math.min(1, dt * 14);
     for (const p of P) { if (p.nx == null) continue; p.x += (p.nx - p.x) * k; p.y += (p.ny - p.y) * k; p.h += angD(p.h, p.nh) * k; p.mh = p.h; if (p.one) { p.one.t += dt * p.one.ts; if (p.one.t > p.one.end) { p.lastOne = p.one; p.one = null; } }
-      pose(p, dt, p.gk ? GKT : FWD); place(p); }
+      pose(p, dt, p.gk ? GKT : FWD); place(p, dt); }
     if (NET.bt) { const ox = ball.x, oy = ball.y; ball.x += (NET.bt[0] - ball.x) * k; ball.y += (NET.bt[1] - ball.y) * k; ball.z += (NET.bt[2] - ball.z) * k; ball.vx = (ball.x - ox) / Math.max(dt, 1e-3); ball.vy = (ball.y - oy) / Math.max(dt, 1e-3);
       ballMesh.position.copy(P3(ball.x, ball.y, ball.z + BR)); const bs = Math.hypot(ball.vx, ball.vy); if (bs > .05) ballMesh.rotateOnWorldAxis(new THREE.Vector3(ball.vy, 0, -ball.vx).normalize(), -bs * dt / BR); }
     if (M.human) { ring.visible = true; ring.position.copy(P3(M.human.x, M.human.y, .03)); } else ring.visible = false;
@@ -2345,8 +2347,8 @@
     ballStep(ball, dt);
     outOfPlay();
     for (let t = 0; t < 2; t++) gkStep(t, dt);
-    for (const p of P) { pose(p, dt, p.gk && !p.run ? (p.t ? GKT2 : GKT) : p.inj && p.v < 2.6 ? INJ : p === M.human ? FWD : p.cat === "fwd" ? FWDo : FWDS[p.i % 3]); place(p); }
-    for (const a of OFF) { offStep(a, dt); pose(a, dt, FWD); place(a); if (a.cardT > simT) { flushPose(a); a.wrap.updateMatrixWorld(true); raiseArm(a); } }
+    for (const p of P) { pose(p, dt, p.gk && !p.run ? (p.t ? GKT2 : GKT) : p.inj && p.v < 2.6 ? INJ : p === M.human ? FWD : p.cat === "fwd" ? FWDo : FWDS[p.i % 3]); place(p, dt); }
+    for (const a of OFF) { offStep(a, dt); pose(a, dt, FWD); place(a, dt); if (a.cardT > simT) { flushPose(a); a.wrap.updateMatrixWorld(true); raiseArm(a); } }
     if (ball.hold && !(M.set && M.set.type === "throw")) { const g = ball.hold; if (g.gk && gkS[g.t].mode !== "throw") gkHands(g); }
     ballMesh.position.copy(P3(ball.x, ball.y, ball.z + BR));
     const bs = Math.hypot(ball.vx, ball.vy); if (bs > .05) ballMesh.rotateOnWorldAxis(new THREE.Vector3(ball.vy, 0, -ball.vx).normalize(), -bs * dt / BR);
