@@ -1312,10 +1312,11 @@
       // decisión de parada (como en FIFA): según el tiempo que tiene, lo que tiene que estirarse, la altura y la calidad del portero
       const reach = Math.abs(bg.y - g.y), sp0 = Math.hypot(ball.vx, ball.vy, ball.vz), react = .12 - (g.st.gk - 80) * .003;
       const need = react + Math.max(0, reach - .9) / (5.3 + (g.st.gk - 80) * .06), margin = tg - need;
-      let pS = 1 / (1 + Math.exp(-margin * 4.5)); if (bg.z > 1.95) pS *= .8; if (bg.z < .35 && reach > 1.6) pS *= .88; if (tg < .3) pS = Math.max(pS, reach < .8 ? .72 : reach < 1.6 ? .38 : .1); if (g.one || g.down > 0) pS *= .35; if (!onT) pS = 1;
-      pS = clamp(pS * (.92 + (g.st.gk - 80) * .012) * (1 - clamp((reach - 1) * .16, 0, .32) * clamp((1.25 - tg) / .6, 0, 1)) + (sp0 < 18 ? .08 : 0), .02, .985);   // tiro pegado al palo: mucho más difícil de parar
-      if (onT && !g.one && g.down <= 0) { if (reach < .9 && tg > .14) pS = Math.max(pS, .94); else if (reach < 1.5 && tg > .3) pS = Math.max(pS, .78); }   // un tiro al cuerpo casi siempre se para
+      let pS = 1 / (1 + Math.exp(-margin * 4.5)); if (bg.z > 1.95) pS *= .85; if (bg.z < .35 && reach > 1.6) pS *= .95; if (tg < .3) pS = Math.max(pS, reach < .8 ? .72 : reach < 1.6 ? .38 : .1); if (g.one || g.down > 0) pS *= .35; if (!onT) pS = 1;
+      pS = clamp(pS * (.93 + (g.st.gk - 80) * .012) * (1 - clamp((reach - 1) * .16, 0, .32) * clamp((1.25 - tg) / .6, 0, 1)) + (sp0 < 18 ? .08 : 0), .02, .985);   // tiro pegado al palo: mucho más difícil de parar
+      if (onT && !g.one && g.down <= 0) { if (reach < .9 && tg > .14) pS = Math.max(pS, .95); else if (reach < 1.5 && tg > .3) pS = Math.max(pS, .85); else if (reach < 2.3 && tg > .55) pS = Math.max(pS, .6); }   // un tiro al cuerpo casi siempre se para
       const sh = M.shot; if (sh && sh.p.t !== t && simT - sh.t < .1) { if (sh.perf && reach > 1.6) pS *= .72; if (sh.fin && reach > 2) pS *= .88; if (sh.chip) pS *= Math.abs(g.x - gl) > 3 ? .25 : .7; }   // golazos: tiro perfecto a la escuadra, rosca al palo largo, vaselina
+      if (M.shot && M.shot.pass && sp0 < 20) pS = Math.max(pS, .93);   // un pase flojo a puerta casi siempre lo coge
       gkS[t] = { mode: "dive", react: .1 + Math.random() * .07 - (g.st.gk - 80) * .002, t: tg, by: bg.y, bz: bg.z, ws: Math.random() < pS, pS }; return; } }
   }
   function gkStep(t, dt) {
@@ -1332,7 +1333,9 @@
     if (s.mode === "diving" && !g.one && g.down <= 0) { s.mode = "idle"; s.ws = null; s.prevRel = null; }
     if (s.mode === "dive" && (s.t < -.6 || (M.owner && M.owner.t === 1 - t && simT - ((M.shot && M.shot.t) || -9) > .8))) { s.mode = "idle"; s.ws = null; }
     // el balón cruza la línea del portero en este fotograma (a 25-30 m/s avanza casi un metro por fotograma: sin esto se «saltaba» la parada)
-    let crossNow = false; { const rel = (ball.x - g.x) * dirF; if (s.ws === true && (s.mode === "diving" || s.mode === "dive") && s.prevRel != null && s.prevRel > 0 && rel <= .15 && Math.abs(ball.y - g.y) < 3.3 && ball.z < 2.6 && !ball.inNet) crossNow = true; s.prevRel = rel; }
+    let crossNow = false; { const rel = (ball.x - g.x) * dirF; if (s.prevRel != null && s.prevRel > 0 && rel <= .15 && !ball.inNet) { const lat = Math.abs(ball.y - g.y);
+      // también de pie: un balón rápido avanza más de medio metro por fotograma y «atravesaba» al portero aunque fuera directo a él
+      if ((s.ws === true && (s.mode === "diving" || s.mode === "dive") && lat < 3.3 && ball.z < 2.6) || (!g.one && g.down <= 0 && lat < (s.ws === false ? .55 : .8) && ball.z < 2.1)) crossNow = true;   /* un balón que le llega al cuerpo lo para aunque la estirada estuviera decidida como fallo */ } s.prevRel = rel; }
     if ((s.mode === "diving" || s.mode === "idle" || s.mode === "rush" || crossNow) && !ball.hold && M.phase === "play") {
       const b = ball, sp = Math.hypot(b.vx, b.vy, b.vz);
       if (!b.inNet && sp > 3 && (Math.hypot(b.x - g.x, b.y - g.y) < 3 || crossNow) && simT - (s.lastSave || -9) > .6 && !(M.last === g && simT - (s.relT || -9) < .8) && !(M.last && M.last.t === t && !M.last.gk && !gkHandsOK(t)) && M.owner !== g) {
@@ -1340,7 +1343,7 @@
         const dH = Math.min(hv.distanceTo(bw), hv2.distanceTo(bw), hm.distanceTo(bw)), bodyY = clamp(bw.y, .1, 1.75), dB = Math.hypot(b.x - g.x, b.y - g.y) + Math.abs(bw.y - bodyY) * .6;
         // con parada decidida, cualquier balón que llegue a su zona de estirada se para; sin ella, solo si le da en el cuerpo
         const forced = crossNow || (s.ws === true && s.mode === "diving" && Math.abs(b.x - g.x) < .7 && Math.abs(b.y - g.y) < 3.2 && b.z < 2.7);
-        const touched = s.ws === false ? dB < .4 : (dH < .34 || dB < .45);
+        const touched = s.ws === false ? dB < .5 : (dH < .34 || dB < .45);
         if (forced || touched) {
           const lat = Math.abs(b.y - g.y);
           if (sp < 24 && lat < 1.2 && b.z > .1 && b.z < 1.9 && Math.random() < (sp < 17 ? .93 : .6) + (g.st.gk - 80) * .02) { gkCatch(t); }
