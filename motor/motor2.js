@@ -417,7 +417,7 @@
   const NEWB = { cv1: ["cv6", "cv9"], cv2: ["cv7", "cv13"], cv3: ["cv8", "cv12"], cv4: ["cv10", "cv8"], cv5: ["cv9", "cv6"] };
   const NAC_AS = /jap|core|china|corea|vietn|tailand|indones|filip|uzbek|kazaj/i, NAC_AR = /marrue|argel|tún|tun|egip|arabia|saud|catar|qatar|irak|siria|jordan|líban|liban|emirat|kuwait|oman|omán|bahr|palest|libia|ir[aá]n/i,
     NAC_LA = /argent|urug|chile|colomb|m[eé]xic|per[uú]|venez|paragu|ecuad|bolivi|costa rica|hondur|guatem|panam|salvador|cuba|dominic/i, NAC_AF = /nigeria|ghana|camer|senegal|costa de marfil|mal[ií]|guinea|congo|angola|gamb|burkina|togo|ben[ií]n|zambia|zimb|keni|etiop|sud[aá]n|cabo verde|mozamb|sierra|liberia|gab[oó]n|jamaica|hait/i;
-  const bodyFor = (m, nac, h) => { const n = String(nac || "");
+  const bodyFor = (m, nac, h) => { const n = String(nac || ""); if (!NEWB[m]) return m;   // looks ya hechos con los cuerpos nuevos: se respetan
     if (NAC_AS.test(n)) return "cv11"; if (NAC_AR.test(n) && m !== "cv4") return "cv12";
     if (NAC_LA.test(n) && (m === "cv1" || m === "cv2") && h % 3 === 0) return "cv13";
     const L = NEWB[m]; return L ? L[h % L.length] : m; };
