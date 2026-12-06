@@ -203,15 +203,15 @@
   const CAL = Object.assign({ y0: .86, y1: .545, hw: .14, sl: .13 }, window.KITCAL || {});
   // patrocinador MDG 27 en el pecho y escudo genérico (los 15 símbolos de Guille) a la izquierda; el escudo se elige por los colores del club
   const SPT = await loadTex("sponsor").catch(() => null), CRT = await loadTex("escudos").catch(() => null);
-  const DCAL = Object.assign({ sy: .64, sh: .058, sw: .16, cx: .062, cy: .725, cs: .04 }, window.DCAL || {});
+  const DCAL = Object.assign({ sy: .64, sh: .058, sw: .16, cx: .062, cy: .728, cs: .052 }, window.DCAL || {});
   const crestOf = (a, b) => { let h = 7; for (const ch of String(a) + "|" + String(b)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 15; };
-  function kitMat(src, c1, c2, num, geo, des, c3) {
+  function kitMat(src, c1, c2, num, geo, des, c3, crest) {
     const m = src.clone(); if (geo && !geo.boundingBox) geo.computeBoundingBox(); const bb = geo ? geo.boundingBox : null;
     const U = { k1: { value: new THREE.Color(c1) }, k2: { value: new THREE.Color(c2) }, k3: { value: new THREE.Color(c3 || c2) }, pT: { value: PATT }, des: { value: PATT && des != null ? des : -1 }, cal: { value: new THREE.Vector4(CAL.y0, CAL.y1, CAL.hw, CAL.sl) }, nuT: { value: num != null ? numTex(num, c1) : null }, hasN: { value: num != null ? 1 : 0 },
-      bmin: { value: bb ? bb.min.clone() : new THREE.Vector3() }, bsz: { value: bb ? bb.getSize(new THREE.Vector3()) : new THREE.Vector3(1, 1, 1) }, spT: { value: SPT }, crT: { value: CRT }, crI: { value: crestOf(c1, c2) }, hasD: { value: SPT && CRT && num != null ? 1 : 0 }, dc: { value: new THREE.Vector4(DCAL.sy, DCAL.sh, DCAL.sw, 0) }, dc2: { value: new THREE.Vector3(DCAL.cx, DCAL.cy, DCAL.cs) } };
+      bmin: { value: bb ? bb.min.clone() : new THREE.Vector3() }, bsz: { value: bb ? bb.getSize(new THREE.Vector3()) : new THREE.Vector3(1, 1, 1) }, spT: { value: SPT }, crT: { value: crest || CRT }, crI: { value: crestOf(c1, c2) }, crS: { value: crest ? 1 : 0 }, hasD: { value: SPT && CRT && num != null ? 1 : 0 }, dc: { value: new THREE.Vector4(DCAL.sy, DCAL.sh, DCAL.sw, 0) }, dc2: { value: new THREE.Vector3(DCAL.cx, DCAL.cy, DCAL.cs) } };
     m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
       sh.vertexShader = "varying vec3 vB; varying vec3 vBN;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vB = position; vBN = normal;");
-      sh.fragmentShader = "uniform sampler2D pT; uniform float des; uniform vec4 cal; uniform vec3 k1; uniform vec3 k2; uniform vec3 k3; uniform sampler2D nuT; uniform float hasN; uniform vec3 bmin; uniform vec3 bsz; uniform sampler2D spT; uniform sampler2D crT; uniform float crI; uniform float hasD; uniform vec4 dc; uniform vec3 dc2; varying vec3 vB; varying vec3 vBN; float kShirt = 0.;\n" + sh.fragmentShader
+      sh.fragmentShader = "uniform sampler2D pT; uniform float des; uniform vec4 cal; uniform vec3 k1; uniform vec3 k2; uniform vec3 k3; uniform sampler2D nuT; uniform float hasN; uniform vec3 bmin; uniform vec3 bsz; uniform sampler2D spT; uniform sampler2D crT; uniform float crI; uniform float crS; uniform float hasD; uniform vec4 dc; uniform vec3 dc2; varying vec3 vB; varying vec3 vBN; float kShirt = 0.;\n" + sh.fragmentShader
         .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n roughnessFactor = kShirt > .5 ? .72 : max(roughnessFactor, .62);")
         .replace("#include <opaque_fragment>", "{ float fr = 1. - max(dot(normalize(normal), normalize(vViewPosition)), 0.); outgoingLight += vec3(.85, .92, 1.) * pow(fr, 3.) * .2; }\n#include <opaque_fragment>")
         .replace("#include <map_fragment>", `#include <map_fragment>
@@ -235,15 +235,15 @@
         diffuseColor.rgb = mix(diffuseColor.rgb, k3 * lum, shorts);
         diffuseColor.rgb *= 1. + .75 * smoothstep(.42, .1, mx) * (1. - max(kShirt, am));   // pieles oscuras: un poco más de luz para que no se pierdan los rasgos
         if (hasN > .5 && shirt > .5) { float H = bsz.y; vec2 q = vec2((vB.x - (bmin.x + bsz.x * .5)) / H, (vB.y - bmin.y) / H);
-          float bk = smoothstep(.15, .45, -vBN.z); vec2 nu = vec2(1. - (q.x + .095) / .19, (q.y - .565) / .175);   /* dorsal más grande, como los de verdad */
+          float bk = smoothstep(.15, .45, -vBN.z); vec2 nu = vec2(1. - (q.x + .095) / .19, (q.y - .605) / .18);   /* dorsal más grande, como los de verdad */
           if (bk > 0. && nu.x > 0. && nu.x < 1. && nu.y > 0. && nu.y < 1.) { vec4 t = texture2D(nuT, nu); diffuseColor.rgb = mix(diffuseColor.rgb, t.rgb, t.a * bk); } }
         if (hasD > .5 && shirt > .5) { float H = bsz.y; vec2 q = vec2((vB.x - (bmin.x + bsz.x * .5)) / H, (vB.y - bmin.y) / H); float fr = smoothstep(.15, .45, vBN.z);
           float lt = step(.55, dot(k1, vec3(.3, .59, .11)));
           vec2 sp = vec2((q.x + dc.z * .5) / dc.z, (q.y - dc.x) / dc.y);
           if (fr > 0. && sp.x > 0. && sp.x < 1. && sp.y > 0. && sp.y < 1.) { vec4 t = texture2D(spT, sp); diffuseColor.rgb = mix(diffuseColor.rgb, mix(t.rgb, t.rgb * .3, max(lt, step(.62, dot(diffuseColor.rgb, vec3(.3, .59, .11))))), t.a * fr); }
           vec2 cq = vec2((q.x - dc2.x) / dc2.z + .5, (q.y - dc2.y) / dc2.z + .5);
-          if (fr > 0. && cq.x > 0. && cq.x < 1. && cq.y > 0. && cq.y < 1.) { float cx = mod(crI, 5.), cy = floor(crI / 5.); vec4 t = texture2D(crT, vec2((cx + cq.x) / 5., 1. - (cy + 1. - cq.y) / 3.));
-            vec3 cc = lt > .5 ? k2 * .8 : vec3(.95); diffuseColor.rgb = mix(diffuseColor.rgb, cc * (.55 + .45 * t.r), t.a * fr); } }
+          if (fr > 0. && cq.x > 0. && cq.x < 1. && cq.y > 0. && cq.y < 1.) { float cx = mod(crI, 5.), cy = floor(crI / 5.); vec4 t = crS > .5 ? texture2D(crT, cq) : texture2D(crT, vec2((cx + cq.x) / 5., 1. - (cy + 1. - cq.y) / 3.));
+            vec3 cc = crS > .5 ? t.rgb : (lt > .5 ? k2 * .8 : vec3(.95)) * (.55 + .45 * t.r); diffuseColor.rgb = mix(diffuseColor.rgb, cc, t.a * fr); } }
         diffuseColor.a = 1.; }`); };
     m.transparent = false; m.alphaTest = 0; m.needsUpdate = true; return m;
   }
@@ -322,7 +322,7 @@
       await lodBuild(MODELS[modelName].scene); }
     const g = MODELS[modelName], wrap = new THREE.Group(), inner = THREE.SkeletonUtils ? THREE.SkeletonUtils.clone(g.scene) : SkeletonUtils.clone(g.scene);
     const bb = new THREE.Box3().setFromObject(g.scene), k = 1.82 / (bb.max.y - bb.min.y); inner.scale.setScalar(k); inner.position.y = -bb.min.y * k;
-    inner.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; o.userData.lod = o.geometry.userData.lod || null; if (kit) o.material = kitMat(o.material, kit[0], kit[1], num, o.geometry, des, kit[2]); } }); wrap.add(inner); S.add(wrap);
+    inner.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; o.userData.lod = o.geometry.userData.lod || null; if (kit) o.material = kitMat(o.material, kit[0], kit[1], num, o.geometry, des, kit[2], kit.crest); } }); wrap.add(inner); S.add(wrap);
     // sombra de los jugadores: mancha bajo los pies en todos los aparatos (como en los juegos de móvil): barata y siempre igual
     inner.traverse(o => { if (o.isMesh) o.castShadow = false; }); inner.userData.cs = false;
     if (look && LOOKP[modelName]) { try { await dress(inner, modelName, look); } catch (e) { console.warn("aspecto", e); } }
@@ -509,6 +509,10 @@
   const lum = c => { const n = parseInt(c.slice(1), 16); return ((n >> 16) * .3 + ((n >> 8) & 255) * .59 + (n & 255) * .11) / 255; };
   if (EMB) { EMB.teams.forEach((td, t) => { TEAMS[t].name = td.name; TEAMS[t].short = (td.sh || td.name.slice(0, 3)).toUpperCase(); const k1 = hex(td.c1) || TEAMS[t].kit[0], k2 = hex(td.c2) || TEAMS[t].kit[1]; TEAMS[t].kit = [k1, k2];
       const K = td.kits; if (K && K[0] && hex(K[0].c1)) { const kk = o => [hex(o.c1), hex(o.c2) || hex(o.c1), hex(o.sh) || hex(o.c2) || hex(o.c1)]; TEAMS[t].kit = kk(K[0]); TEAMS[t].des = K[0].d; if (K[1] && hex(K[1].c1)) { TEAMS[t].away = kk(K[1]); TEAMS[t].awayD = K[1].d; } } });
+    // escudo del club (el mismo del juego, dibujado por el menú) para el pecho de la camiseta
+    await Promise.all(EMB.teams.map((td, t) => !td.crest ? null : new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); c.width = c.height = 128; c.getContext("2d").drawImage(im, 0, 0, 128, 128);
+      const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; TEAMS[t].kit.crest = tx; if (TEAMS[t].away) TEAMS[t].away.crest = tx; res(); }; im.onerror = () => res();
+      const sv = String(td.crest); im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(sv.includes("xmlns=") ? sv : sv.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"')); setTimeout(res, 3000); })));
     // color dominante de cada camiseta (con rayas o mitades cuenta también el 2º color)
     const domC = T => { const a = new THREE.Color(T.kit[0]); if ([0, 1, 2, 4, 7].includes(T.des)) a.lerp(new THREE.Color(T.kit[1]), .5); return a; };
     // ¿se confunden? distancia de color tipo «redmean» (cercana a como lo ve el ojo) entre el color dominante de cada camiseta, y también entre los colores principales

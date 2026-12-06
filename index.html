@@ -9985,7 +9985,7 @@ function startNew(cfg) {
   document.body.classList.add("inmatch"); MATCH_ON = true;
   const qtC = T => typeof QT !== "undefined" ? QT.find(c => c.nombre === T.name) : null;
   const pd = (T, c) => d => ({ n: d.n, full: d.full || d.n, role: d.role, st: d.st, ov: d.ov, u: d.u, num: d.num || dorsalReal(c, d.full || d.n) });
-  const data = { teams: cfg.teams.map(T => { const c = qtC(T); return { name: T.name, sh: T.sh, c1: T.c1, c2: T.c2, kits: teamKits(T), pl: T.pl.map(pd(T, c)), bench: (T.bench || []).map(pd(T, c)) }; }).map(dorsalesRellenar),
+  const data = { teams: cfg.teams.map(T => { const c = qtC(T); return { name: T.name, sh: T.sh, c1: T.c1, c2: T.c2, crest: (() => { try { return crestSVG(T.name, T.sh, T.c1, T.c2); } catch (e) { return null; } })(), kits: teamKits(T), pl: T.pl.map(pd(T, c)), bench: (T.bench || []).map(pd(T, c)) }; }).map(dorsalesRellenar),
     human: cfg.humans && cfg.humans[0] ? cfg.humans[0].t : 0, cpu: cfg.cpuTeams || [], diff: cfg.diff, halfLen: cfg.halfLen, tod: cfg.tod || "Auto", padmap: store.get("padmap", {}), weather: cfg.weather === undefined ? undefined : cfg.weather, padKind: typeof padType !== "undefined" ? padType : "xbox", drill: cfg.drill || null, drillSpec: cfg.drillSpec || null, knockout: !!cfg.knockout, lock: cfg.lock || null };
   if (cfg.celebra) data.celebra = cfg.celebra; if (cfg.charla) data.charla = 1;
   const onMsg = e => { if (e.source !== fr.contentWindow) return; const d = e.data || {};
