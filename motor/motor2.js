@@ -201,13 +201,17 @@
   // diseños de camiseta (atlas 5x4: diseño k → delante 2k, detrás 2k+1); el rojo es el color 1 del club, el azul el 2 y el blanco los ribetes
   const PATT = await loadTex("camisetas").catch(() => null); if (PATT) { PATT.generateMipmaps = true; PATT.minFilter = THREE.LinearMipmapLinearFilter; }
   const CAL = Object.assign({ y0: .86, y1: .545, hw: .14, sl: .13 }, window.KITCAL || {});
+  // patrocinador MDG 27 en el pecho y escudo genérico (los 15 símbolos de Guille) a la izquierda; el escudo se elige por los colores del club
+  const SPT = await loadTex("sponsor").catch(() => null), CRT = await loadTex("escudos").catch(() => null);
+  const DCAL = Object.assign({ sy: .64, sh: .058, sw: .16, cx: .062, cy: .725, cs: .04 }, window.DCAL || {});
+  const crestOf = (a, b) => { let h = 7; for (const ch of String(a) + "|" + String(b)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 15; };
   function kitMat(src, c1, c2, num, geo, des, c3) {
     const m = src.clone(); if (geo && !geo.boundingBox) geo.computeBoundingBox(); const bb = geo ? geo.boundingBox : null;
     const U = { k1: { value: new THREE.Color(c1) }, k2: { value: new THREE.Color(c2) }, k3: { value: new THREE.Color(c3 || c2) }, pT: { value: PATT }, des: { value: PATT && des != null ? des : -1 }, cal: { value: new THREE.Vector4(CAL.y0, CAL.y1, CAL.hw, CAL.sl) }, nuT: { value: num != null ? numTex(num, c1) : null }, hasN: { value: num != null ? 1 : 0 },
-      bmin: { value: bb ? bb.min.clone() : new THREE.Vector3() }, bsz: { value: bb ? bb.getSize(new THREE.Vector3()) : new THREE.Vector3(1, 1, 1) } };
+      bmin: { value: bb ? bb.min.clone() : new THREE.Vector3() }, bsz: { value: bb ? bb.getSize(new THREE.Vector3()) : new THREE.Vector3(1, 1, 1) }, spT: { value: SPT }, crT: { value: CRT }, crI: { value: crestOf(c1, c2) }, hasD: { value: SPT && CRT && num != null ? 1 : 0 }, dc: { value: new THREE.Vector4(DCAL.sy, DCAL.sh, DCAL.sw, 0) }, dc2: { value: new THREE.Vector3(DCAL.cx, DCAL.cy, DCAL.cs) } };
     m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
       sh.vertexShader = "varying vec3 vB; varying vec3 vBN;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vB = position; vBN = normal;");
-      sh.fragmentShader = "uniform sampler2D pT; uniform float des; uniform vec4 cal; uniform vec3 k1; uniform vec3 k2; uniform vec3 k3; uniform sampler2D nuT; uniform float hasN; uniform vec3 bmin; uniform vec3 bsz; varying vec3 vB; varying vec3 vBN; float kShirt = 0.;\n" + sh.fragmentShader
+      sh.fragmentShader = "uniform sampler2D pT; uniform float des; uniform vec4 cal; uniform vec3 k1; uniform vec3 k2; uniform vec3 k3; uniform sampler2D nuT; uniform float hasN; uniform vec3 bmin; uniform vec3 bsz; uniform sampler2D spT; uniform sampler2D crT; uniform float crI; uniform float hasD; uniform vec4 dc; uniform vec3 dc2; varying vec3 vB; varying vec3 vBN; float kShirt = 0.;\n" + sh.fragmentShader
         .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n roughnessFactor = kShirt > .5 ? .72 : max(roughnessFactor, .62);")
         .replace("#include <opaque_fragment>", "{ float fr = 1. - max(dot(normalize(normal), normalize(vViewPosition)), 0.); outgoingLight += vec3(.85, .92, 1.) * pow(fr, 3.) * .2; }\n#include <opaque_fragment>")
         .replace("#include <map_fragment>", `#include <map_fragment>
@@ -231,8 +235,15 @@
         diffuseColor.rgb = mix(diffuseColor.rgb, k3 * lum, shorts);
         diffuseColor.rgb *= 1. + .75 * smoothstep(.42, .1, mx) * (1. - max(kShirt, am));   // pieles oscuras: un poco más de luz para que no se pierdan los rasgos
         if (hasN > .5 && shirt > .5) { float H = bsz.y; vec2 q = vec2((vB.x - (bmin.x + bsz.x * .5)) / H, (vB.y - bmin.y) / H);
-          float bk = smoothstep(.15, .45, -vBN.z); vec2 nu = vec2(1. - (q.x + .075) / .15, (q.y - .58) / .13);
+          float bk = smoothstep(.15, .45, -vBN.z); vec2 nu = vec2(1. - (q.x + .095) / .19, (q.y - .565) / .175);   /* dorsal más grande, como los de verdad */
           if (bk > 0. && nu.x > 0. && nu.x < 1. && nu.y > 0. && nu.y < 1.) { vec4 t = texture2D(nuT, nu); diffuseColor.rgb = mix(diffuseColor.rgb, t.rgb, t.a * bk); } }
+        if (hasD > .5 && shirt > .5) { float H = bsz.y; vec2 q = vec2((vB.x - (bmin.x + bsz.x * .5)) / H, (vB.y - bmin.y) / H); float fr = smoothstep(.15, .45, vBN.z);
+          float lt = step(.55, dot(k1, vec3(.3, .59, .11)));
+          vec2 sp = vec2((q.x + dc.z * .5) / dc.z, (q.y - dc.x) / dc.y);
+          if (fr > 0. && sp.x > 0. && sp.x < 1. && sp.y > 0. && sp.y < 1.) { vec4 t = texture2D(spT, sp); diffuseColor.rgb = mix(diffuseColor.rgb, mix(t.rgb, t.rgb * .3, max(lt, step(.62, dot(diffuseColor.rgb, vec3(.3, .59, .11))))), t.a * fr); }
+          vec2 cq = vec2((q.x - dc2.x) / dc2.z + .5, (q.y - dc2.y) / dc2.z + .5);
+          if (fr > 0. && cq.x > 0. && cq.x < 1. && cq.y > 0. && cq.y < 1.) { float cx = mod(crI, 5.), cy = floor(crI / 5.); vec4 t = texture2D(crT, vec2((cx + cq.x) / 5., 1. - (cy + 1. - cq.y) / 3.));
+            vec3 cc = lt > .5 ? k2 * .8 : vec3(.95); diffuseColor.rgb = mix(diffuseColor.rgb, cc * (.55 + .45 * t.r), t.a * fr); } }
         diffuseColor.a = 1.; }`); };
     m.transparent = false; m.alphaTest = 0; m.needsUpdate = true; return m;
   }
