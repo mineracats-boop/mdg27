@@ -203,7 +203,7 @@
   const CAL = Object.assign({ y0: .86, y1: .545, hw: .14, sl: .13 }, window.KITCAL || {});
   // patrocinador MDG 27 en el pecho y escudo genérico (los 15 símbolos de Guille) a la izquierda; el escudo se elige por los colores del club
   const SPT = await loadTex("sponsor").catch(() => null), CRT = await loadTex("escudos").catch(() => null);
-  const DCAL = Object.assign({ sy: .64, sh: .058, sw: .16, cx: .062, cy: .728, cs: .052 }, window.DCAL || {});
+  const DCAL = Object.assign({ sy: .64, sh: .058, sw: .16, cx: .066, cy: .742, cs: .05 }, window.DCAL || {});
   const crestOf = (a, b) => { let h = 7; for (const ch of String(a) + "|" + String(b)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 15; };
   function kitMat(src, c1, c2, num, geo, des, c3, crest) {
     const m = src.clone(); if (geo && !geo.boundingBox) geo.computeBoundingBox(); const bb = geo ? geo.boundingBox : null;
@@ -426,9 +426,9 @@
     if (s) { const [m, h, c, b] = String(s).split("|"); return { m: bodyFor(m, nac, hh), h: h && h !== "-" ? h : null, c: +c || 0, b: b && b !== "-" ? b : null }; }
     let h = hshL(name || Math.random()); const nx = k => { const v = h % k; h = Math.floor(h / k) ^ (h * 2654435761 >>> 7); h >>>= 0; return v; };
     const n = String(nac || ""), tone = NAC_AF.test(n) ? ["cv10", "cv8", "cv8"][nx(3)] : NAC_AS.test(n) ? "cv11" : NAC_AR.test(n) ? "cv12" : NAC_LA.test(n) ? ["cv13", "cv7", "cv6", "cv8"][nx(4)] : n ? ["cv6", "cv9", "cv7", "cv6", "cv9", "cv8", "cv10", "cv13"][nx(8)] : ["cv6", "cv7", "cv8", "cv9", "cv10", "cv11", "cv12", "cv13"][nx(8)];
-    const m = tone, hr = nx(100), hair = hr < 80 ? "h" + String(1 + nx(19)).padStart(2, "0") : hr < 94 ? "r1" : null;
+    const m = tone, hr = nx(100), hair = hr < (m === "cv11" ? 97 : 88) ? "h" + String(1 + nx(19)).padStart(2, "0") : hr < 97 ? "r1" : null;
     const col = m === "cv6" || m === "cv9" ? [0, 1, 2, 3, 3, 4, 5, 6, 7][nx(9)] : m === "cv8" || m === "cv10" ? [0, 0, 1][nx(3)] : [0, 1, 1, 2][nx(4)];
-    const br = nx(100), b = br < 45 ? null : br < 72 ? "b3" : br < 88 ? "b1" : br < 95 ? "b2" : "b4";
+    const br = nx(100), b = br < (m === "cv11" ? 85 : 45) ? null : br < 72 ? "b3" : br < 88 ? "b1" : br < 95 ? "b2" : "b4";
     return { m, h: hair, c: col, b };
   }
   let PELOS = null; const BARB = {}, HMAT = {};
@@ -930,10 +930,14 @@
 
   /* ---------- golpeos (mismo sistema que la fase 1, para todos los jugadores) ---------- */
   const KC = { shot: { st: "KickSoccerball1", run: "StrikeFowardJog" }, pass: { st: "SoccerPass", run: "SoccerPass" }, lob: { st: "Chip", run: "Chip" }, thru: { st: "SoccerPass", run: "SoccerPass" }, cross: { st: "KickSoccerball1", run: "StrikeFowardJog" }, clear: { st: "KickSoccerball1", run: "StrikeFowardJog" } };
+  // golpeos de captura real (Meshy): varias versiones por tipo para que no hagan siempre el mismo gesto; se mezclan con los de antes
+  const MSK = { pass: { st: ["MsPass1", "MsPass2", "MsPass3"], run: ["MsPass1", "MsPass2", "MsPass3"] }, thru: { st: ["MsPass1", "MsPass2"], run: ["MsPass2", "MsPass3"] },
+    lob: { st: ["MsLong1"], run: ["MsLong2"] }, cross: { st: ["MsCross1", "MsCross2"], run: ["MsCross1", "MsCross2"] }, shot: { st: ["MsShotP"], run: ["MsShotP"] }, clear: { st: ["MsLong1"], run: ["MsLong2"] } };
+  function msKick(k, moving) { const L_ = MSK[k] && MSK[k][moving ? "run" : "st"]; if (!L_ || Math.random() < .3) return null; const ok = L_.filter(n => META[n] && META[n].kick && META[n + "_M"]); return ok.length ? ok[Math.random() * ok.length | 0] : null; }
   function requestKick(p, r) { p.req = Object.assign({ at: simT }, r); }
   function tryKick(p) {
     const r = p.req; if (r) p.lastReq = r; if (!r || p.one || p.down > 0) return; if (simT - r.at > (r.k === "shot" && M.penT && simT - M.penT < 4 ? 3 : M.pass && M.pass.to === p ? 3.2 : 1.6)) { p.req = null; return; }
-    const moving = p.v > 2.6, pen = r.k === "shot" && M.penT && simT - M.penT < 4 && !moving && META.SoccerPenaltyKick, base = pen ? "SoccerPenaltyKick" : moving ? KC[r.k].run : KC[r.k].st;
+    const moving = p.v > 2.6, pen = r.k === "shot" && M.penT && simT - M.penT < 4 && !moving && META.SoccerPenaltyKick, base = pen ? "SoccerPenaltyKick" : msKick(r.k, moving) || (moving ? KC[r.k].run : KC[r.k].st);
     const dx = ball.x - p.x, dy = ball.y - p.y, lat = -dx * Math.sin(p.h) + dy * Math.cos(p.h);
     const aimH = Math.atan2(r.ty - ball.y, r.tx - ball.x), turn = angD(p.h, aimH);
     const left = (lat < -.12 || (lat < .1 && turn < -.6)) && Math.random() < .85;
@@ -1303,7 +1307,7 @@
       kickSnd(6); }
     else if (kind === "croq") { // croqueta: el balón pasa de un pie a otro hacia un lado, rápido; el defensa que está delante puede quedarse clavado
       const d0 = nearestDef(p), side = I.dir != null ? (angD(p.h, I.dir) >= 0 ? 1 : -1) : 1, out = p.h + side * 1.15;
-      const cn = side > 0 ? "RunLeft" : "RunRight", mc = mocSide("MocCroq", -side), o = mc ? startOne(p, mc, { ts: 1.25, rootScale: 1, h0: p.h, fadeIn: .06 }) : startOne(p, META[cn] ? cn : (side > 0 ? "JogStrafeLeft" : "JogStrafeRight"), { ts: 1.7, end: .36, rootScale: .75, h0: p.h, fadeIn: .05 }); p.skillT = simT; if (!mc) p.leanT = { v: -side * .22, until: simT + .3 };
+      const cn = side > 0 ? "RunLeft" : "RunRight", mc = mocSide(MOC("MsCroq") ? "MsCroq" : "MocCroq", -side), o = mc ? startOne(p, mc, { ts: mc.startsWith("Ms") ? 1.6 : 1.25, rootScale: 1, h0: p.h, fadeIn: .06 }) : startOne(p, META[cn] ? cn : (side > 0 ? "JogStrafeLeft" : "JogStrafeRight"), { ts: 1.7, end: .36, rootScale: .75, h0: p.h, fadeIn: .05 }); p.skillT = simT; if (!mc) p.leanT = { v: -side * .22, until: simT + .3 };
       if (o) { o.during = () => { if (mc) { footBall(p, .6); return; } ball.x = lerp(ball.x, p.x + Math.cos(out) * .42, .55); ball.y = lerp(ball.y, p.y + Math.sin(out) * .42, .55); ball.vx = Math.cos(out) * Math.max(1.5, p.v * .8); ball.vy = Math.sin(out) * Math.max(1.5, p.v * .8); M.owner = p; };
         o.after = () => { const go = p.h + side * .55; ball.vx = Math.cos(go) * 4.2; ball.vy = Math.sin(go) * 4.2; p.h = p.mh = go; p.v = Math.max(p.v, 3.4); }; }
       if (d0 && dist(d0, p) < 4 && Math.random() < foolChance(p, d0, .55)) fool(d0, p.x - Math.sin(p.h) * side * 2.5, p.y + Math.cos(p.h) * side * 2.5, .8);
@@ -1544,7 +1548,7 @@
     if (s.mode === "dive" && !g.one) {
       s.t -= dt; s.react -= dt; const dy = s.by - g.y, ady = Math.abs(dy), left = (dy * dirF) < 0 ? false : true;
       const lft = (dirF > 0 ? dy < 0 : dy > 0);   // izquierda del portero (mira hacia el campo)
-      const D = ady < 1.1 ? (s.bz > .55 ? ["GoalkeeperCatch", .35, .8, 0] : ["GoalkeeperScoop", .3, .8, 0]) : s.bz < .8 ? (lft ? ["GoalkeeperBodyBlock", .45, 1.0, 1.0] : ["GoalkeeperBodyBlock1", .4, .87, .87]) : (lft ? ["GoalkeeperDivingSave1", .55, 1.27, 1.9] : ["GoalkeeperDivingSave", .52, 1.2, 2.3]);
+      const D = ady < 1.1 ? (s.bz > .55 ? ["GoalkeeperCatch", .35, .8, 0] : ["GoalkeeperScoop", .3, .8, 0]) : s.bz < .8 ? (lft ? ["GoalkeeperBodyBlock", .45, 1.0, 1.0] : ["GoalkeeperBodyBlock1", .4, .87, .87]) : META.MsGkDive && (s.msd == null ? (s.msd = Math.random() < .7) : s.msd) ? (lft ? ["MsGkDive_M", .42, 1.13, 1.9] : ["MsGkDive", .42, 1.13, 1.9]) : (lft ? ["GoalkeeperDivingSave1", .55, 1.27, 1.9] : ["GoalkeeperDivingSave", .52, 1.2, 2.3]);   // estirada de captura real (Meshy) el 70 % de las veces
       const ts = 1.5, tReach = (D[2] - D[1]) / ts;
       if ((s.t <= tReach + .04 || s.t < .5) && s.react <= 0) { const t0 = Math.max(D[1], D[2] - Math.max(.05, s.t - .02) * ts); const o = startOne(g, D[0], { ts, t0, end: Math.min(META[D[0]].dur, D[2] + 1.2), fadeIn: .06, h0: g.h }); if (o) { if (!D[3]) o.rootScale = 0; { const need = dy - Math.sign(dy) * D[3] * clamp((D[2] - t0) / Math.max(.01, D[2] - D[1]), 0, 1), cap = .85 + (g.st.gk - 80) * .025; o.warp = { x: 0, y: s.ws ? clamp(need, -1.8, 1.8) : clamp(need * .55, -cap, cap), t: Math.max(.05, D[2] - t0) }; } } s.mode = "diving"; }
     }
@@ -2072,7 +2076,7 @@
     }, 120);
     return { him, can };
   })();
-  const CEL_A = ["Cheering", "StandingCheering", "Clapping", "FistPump", "StandingFistPump", "Happy", "Victory", "VictoryIdle", "PointingForward", "Excited"].filter(n => META[n]);
+  const CEL_A = ["MsCeleb", "MsCeleb", "Cheering", "StandingCheering", "Clapping", "FistPump", "StandingFistPump", "Happy", "Victory", "VictoryIdle", "PointingForward", "Excited"].filter(n => META[n]);
   function celebStep(dt) { const C = CEL, T0 = team(0);
     if (!C.ini) { C.ini = 1; document.body.classList.add("celeb"); M.human = null; M.humanTeam = -1; ring.visible = false; aimMesh.visible = false; ballMesh.visible = false; for (const a of OFF) a.wrap.visible = false;
       const cx = L / 2, cy = W / 2 + 4; C.c = [cx, cy]; C.cap = T0[C.capi] || T0.find(q => !q.gk) || T0[0];
