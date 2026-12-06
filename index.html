@@ -9896,12 +9896,12 @@ function utTeamData() {
   const f = S.squad.f, ch = chemistry(), fx = window.CD_READY ? trainFx() : { b: 0, fit: 1, inj: 1 }, bonus = Math.round(ch.total / 33 * 3) + fx.b;
   return { fit: fx.fit, inj: fx.inj, name: S.club || "Mi Club", sh: (S.club || "MI CLUB").replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ ]/g, "").split(" ").map(w => w[0]).join("").slice(0, 3).toUpperCase() || "MDG", c1: (S.kit || {}).c1 || "#1e6bff", c2: (S.kit || {}).c2 || "#d4a64a", c3: (S.kit || {}).c3, kitPat: S.kit ? S.kit.dis : null, form: f,
     pl: S.squad.xi.map((u, i) => { const c = C(u), st = statsOf(c), pen = P(c).pos === FORMS[f][i][0] ? 0 : -4;
-      return { n: shortName(P(c).n), full: P(c).n, role: FORMS[f][i][0], u, num: c.num || null, ov: ovOf(c) + bonus + pen, st: Object.fromEntries(Object.entries(st).map(([k, v]) => [k, clamp(v + bonus + pen, 20, 99)])) }; }),
-    bench: S.squad.bn.filter(Boolean).map(u => { const c = C(u), st = statsOf(c); return { n: shortName(P(c).n), full: P(c).n, pos: P(c).pos, role: P(c).pos, u, num: c.num || null, ov: ovOf(c) + bonus, st: Object.fromEntries(Object.entries(st).map(([k, v]) => [k, clamp(v + bonus, 20, 99)])) }; }) };
+      return { n: shortName(P(c).n), full: P(c).n, nac: P(c).nac, role: FORMS[f][i][0], u, num: c.num || null, ov: ovOf(c) + bonus + pen, st: Object.fromEntries(Object.entries(st).map(([k, v]) => [k, clamp(v + bonus + pen, 20, 99)])) }; }),
+    bench: S.squad.bn.filter(Boolean).map(u => { const c = C(u), st = statsOf(c); return { n: shortName(P(c).n), full: P(c).n, nac: P(c).nac, pos: P(c).pos, role: P(c).pos, u, num: c.num || null, ov: ovOf(c) + bonus, st: Object.fromEntries(Object.entries(st).map(([k, v]) => [k, clamp(v + bonus, 20, 99)])) }; }) };
 }
 function botTeamData(m) {
   return { name: m.club, sh: m.club.split(" ").map(w => w[0]).join("").slice(0, 3).toUpperCase(), c1: "#c62839", c2: "#f4f7ff", form: "4-3-3",
-    pl: m.pids.map((k, i) => { const p = PBY[k]; return { n: shortName(p.n), full: p.n, role: FORMS["4-3-3"][i][0], ov: p.ov, st: { ...p.f } }; }) };
+    pl: m.pids.map((k, i) => { const p = PBY[k]; return { n: shortName(p.n), full: p.n, nac: p.nac, role: FORMS["4-3-3"][i][0], ov: p.ov, st: { ...p.f } }; }) };
 }
 
 /* ---------------- entrada ---------------- */
@@ -9984,7 +9984,7 @@ function startNew(cfg) {
   fr.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9999;background:#050a14"; document.body.appendChild(fr);
   document.body.classList.add("inmatch"); MATCH_ON = true;
   const qtC = T => typeof QT !== "undefined" ? QT.find(c => c.nombre === T.name) : null;
-  const pd = (T, c) => d => ({ n: d.n, full: d.full || d.n, role: d.role, st: d.st, ov: d.ov, u: d.u, num: d.num || dorsalReal(c, d.full || d.n) });
+  const pd = (T, c) => d => ({ n: d.n, full: d.full || d.n, role: d.role, st: d.st, ov: d.ov, u: d.u, nac: d.nac || (d.c && d.c.nac) || undefined, num: d.num || dorsalReal(c, d.full || d.n) });
   const data = { teams: cfg.teams.map(T => { const c = qtC(T); return { name: T.name, sh: T.sh, c1: T.c1, c2: T.c2, crest: (() => { try { return crestSVG(T.name, T.sh, T.c1, T.c2); } catch (e) { return null; } })(), kits: teamKits(T), pl: T.pl.map(pd(T, c)), bench: (T.bench || []).map(pd(T, c)) }; }).map(dorsalesRellenar),
     human: cfg.humans && cfg.humans[0] ? cfg.humans[0].t : 0, cpu: cfg.cpuTeams || [], diff: cfg.diff, halfLen: cfg.halfLen, tod: cfg.tod || "Auto", padmap: store.get("padmap", {}), weather: cfg.weather === undefined ? undefined : cfg.weather, padKind: typeof padType !== "undefined" ? padType : "xbox", drill: cfg.drill || null, drillSpec: cfg.drillSpec || null, knockout: !!cfg.knockout, lock: cfg.lock || null };
   if (cfg.celebra) data.celebra = cfg.celebra; if (cfg.charla) data.charla = 1;
@@ -14931,7 +14931,7 @@ function draftRating() { const xi = draftXI().filter(Boolean); return xi.length 
 function draftTeamData() {
   const xi = draftXI();
   return { name: "Mi Draft", sh: "DRF", c1: "#1e6bff", c2: "#d4a64a", form: DF.form,
-    pl: xi.map(x => ({ n: shortName(x.p.n), full: x.p.n, pos: x.p.pos, role: x.role, ov: x.ov, st: Object.fromEntries(Object.entries(x.p.f).map(([k, v]) => [k, clamp(v + draftPen(x.p.pos, x.role), 20, 99)])) })), bench: [] };
+    pl: xi.map(x => ({ n: shortName(x.p.n), full: x.p.n, nac: x.p.nac, pos: x.p.pos, role: x.role, ov: x.ov, st: Object.fromEntries(Object.entries(x.p.f).map(([k, v]) => [k, clamp(v + draftPen(x.p.pos, x.role), 20, 99)])) })), bench: [] };
 }
 function histTeamData(T) { const meta = { nombre: T.nombre, sh: T.sh, c1: T.c1, c2: T.c2, pl: T.pl }, t = teamFromPL(meta, "4-3-3", pickXI(T.pl, "4-3-3")); t.name = T.nombre; t.sh = T.sh; t.c1 = T.c1; t.c2 = T.c2; return t; }
 function renderDraft() {
