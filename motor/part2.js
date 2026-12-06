@@ -24,9 +24,11 @@
   const SPT = await loadTex("sponsor").catch(() => null), CRT = await loadTex("escudos").catch(() => null);
   const DCAL = Object.assign({ sy: .64, sh: .058, sw: .16, cx: .066, cy: .742, cs: .05 }, window.DCAL || {});
   const crestOf = (a, b) => { let h = 7; for (const ch of String(a) + "|" + String(b)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 15; };
+  // los colores casi negros se aclaran un poco: con negro puro el jugador era una silueta sin detalle ("parecían personas negras")
+  function liftC(c) { const k = new THREE.Color(c), h = {}; k.getHSL(h); if (h.l < .16) k.setHSL(h.h, h.s, .16); return k; }
   function kitMat(src, c1, c2, num, geo, des, c3, crest) {
     const m = src.clone(); if (geo && !geo.boundingBox) geo.computeBoundingBox(); const bb = geo ? geo.boundingBox : null;
-    const U = { k1: { value: new THREE.Color(c1) }, k2: { value: new THREE.Color(c2) }, k3: { value: new THREE.Color(c3 || c2) }, pT: { value: PATT }, des: { value: PATT && des != null ? des : -1 }, cal: { value: new THREE.Vector4(CAL.y0, CAL.y1, CAL.hw, CAL.sl) }, nuT: { value: num != null ? numTex(num, c1) : null }, hasN: { value: num != null ? 1 : 0 },
+    const U = { k1: { value: liftC(c1) }, k2: { value: liftC(c2) }, k3: { value: liftC(c3 || c2) }, pT: { value: PATT }, des: { value: PATT && des != null ? des : -1 }, cal: { value: new THREE.Vector4(CAL.y0, CAL.y1, CAL.hw, CAL.sl) }, nuT: { value: num != null ? numTex(num, c1) : null }, hasN: { value: num != null ? 1 : 0 },
       bmin: { value: bb ? bb.min.clone() : new THREE.Vector3() }, bsz: { value: bb ? bb.getSize(new THREE.Vector3()) : new THREE.Vector3(1, 1, 1) }, spT: { value: SPT }, crT: { value: crest || CRT }, crI: { value: crestOf(c1, c2) }, crS: { value: crest ? 1 : 0 }, hasD: { value: SPT && CRT && num != null ? 1 : 0 }, dc: { value: new THREE.Vector4(DCAL.sy, DCAL.sh, DCAL.sw, 0) }, dc2: { value: new THREE.Vector3(DCAL.cx, DCAL.cy, DCAL.cs) } };
     m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
       sh.vertexShader = "varying vec3 vB; varying vec3 vBN;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vB = position; vBN = normal;");
@@ -397,7 +399,10 @@
   }
   // árbitro, jueces de línea y entrenadores (modelos de Meshy con las mismas animaciones)
   const OFF = []; setLoad("árbitros y banquillos");
-  if (!STREET && !DR) for (const [m, role, kit, x, y] of [["arbitro", "ref", ["#111111", "#111111"], L / 2 - 8, W / 2 + 6], ["juez", "ln0", ["#111111", "#111111"], L * .3, -1.2], ["juez", "ln1", ["#111111", "#111111"], L * .7, W + 1.2], ["entrenador1", "co0", null, L / 2 - 7, -2.4], ["entrenador2", "co1", null, L / 2 + 7, -2.4]]) {
+  // el árbitro y los jueces visten del color que menos se parece a los dos equipos (antes siempre de negro: con un equipo oscuro parecían jugadores)
+  const REFK = (() => { const C = ["#f4d000", "#111111", "#e11d48", "#06b6d4", "#a3e635"], sh = [0, 1].map(t => new THREE.Color((TEAMS[t].kit && TEAMS[t].kit[0]) || "#888"));
+    const dd = c => Math.min(...sh.map(k => { const q = new THREE.Color(c); return Math.hypot(q.r - k.r, q.g - k.g, q.b - k.b); })); const best = C.slice().sort((a, b) => dd(b) - dd(a))[0]; return [best, "#111111"]; })();
+  if (!STREET && !DR) for (const [m, role, kit, x, y] of [["arbitro", "ref", REFK, L / 2 - 8, W / 2 + 6], ["juez", "ln0", REFK, L * .3, -1.2], ["juez", "ln1", REFK, L * .7, W + 1.2], ["entrenador1", "co0", null, L / 2 - 7, -2.4], ["entrenador2", "co1", null, L / 2 + 7, -2.4]]) {
     try { const a = await makeActor(m, kit, null); Object.assign(a, { role, x, y, h: Math.PI / 2, mh: Math.PI / 2, st: { agi: 75, acc: 72, pac: 70 }, ai: {}, dr: {}, down: 0, t: -1 }); OFF.push(a); } catch (e) { console.warn(m, e); } }
   // reacción de los entrenadores en la banda: celebran los goles, se lamentan y protestan las faltas
   function coachReact(t, k) { const a = OFF.find(o => o.role === "co" + t); if (!a) return; const L_ = { gol: ["Cheering", "FistPump", "Victory", "StandingFistPump"], encaja: ["Disappointed"], protesta: ["StandingArguing"] }[k].filter(n => META[n]); if (!L_.length) return;
