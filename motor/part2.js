@@ -52,7 +52,9 @@
           px = clamp(px, vec2(4.), vec2(1250.)); float i = des * 2. + back; vec2 cell = vec2(mod(i, 5.), floor(i / 5.));
           vec3 pc = texture2D(pT, vec2((cell.x * 256. + px.x / 1254. * 256.) / 1280., 1. - (cell.y * 256. + px.y / 1254. * 256.) / 1024.)).rgb;
           kc = pc.b > .6 && pc.r < .4 ? k2 : pc.r > .6 && pc.g > .6 && pc.b > .6 ? vec3(.92) : k1; }
+        { float g0 = dot(kc, vec3(.3, .59, .11)); kc = mix(vec3(g0), kc, .9); }   // colores de equipación algo menos chillones, como una tela real al sol
         kShirt = max(shirt, shorts); diffuseColor.rgb = mix(c, kc * lum, max(shirt, am * (1. - shorts)));
+        { float wv = sin(vB.x * 900.) * sin(vB.y * 900.) * .5 + .5; diffuseColor.rgb *= 1. - .05 * kShirt * wv; }   // trama del tejido
         diffuseColor.rgb = mix(diffuseColor.rgb, k3 * lum, shorts);
         diffuseColor.rgb *= 1. + .75 * smoothstep(.42, .1, mx) * (1. - max(kShirt, am));   // pieles oscuras: un poco más de luz para que no se pierdan los rasgos
         if (hasN > .5 && shirt > .5) { float H = bsz.y; vec2 q = vec2((vB.x - (bmin.x + bsz.x * .5)) / H, (vB.y - bmin.y) / H);
@@ -255,7 +257,14 @@
   let PELOS = null; const BARB = {}, HMAT = {};
   const hairMat = (c, st) => HMAT[c + (st || "")] || (HMAT[c + (st || "")] = st
     ? new THREE.MeshStandardMaterial({ color: c, roughness: .85, vertexColors: true, transparent: true, opacity: st === "b3" ? .6 : st === "r1" ? .8 : 1, depthWrite: st !== "b3" && st !== "r1" })
-    : new THREE.MeshStandardMaterial({ color: c, roughness: .55, side: THREE.DoubleSide }));
+    : hairStrands(new THREE.MeshStandardMaterial({ color: c, roughness: .55, side: THREE.DoubleSide })));
+  // pelo realista: mechones finos (ruido estirado), raíces más oscuras y brillo que varía por mechón; antes era un casco de un solo color
+  function hairStrands(m) { m.onBeforeCompile = sh => {
+      sh.vertexShader = "varying vec3 vHP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vHP = position;");
+      sh.fragmentShader = "varying vec3 vHP;\nfloat hH(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\nfloat hN(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(hH(i), hH(i + vec3(1,0,0)), f.x), mix(hH(i + vec3(0,1,0)), hH(i + vec3(1,1,0)), f.x), f.y), mix(mix(hH(i + vec3(0,0,1)), hH(i + vec3(1,0,1)), f.x), mix(hH(i + vec3(0,1,1)), hH(i + vec3(1,1,1)), f.x), f.y), f.z); }\n" + sh.fragmentShader
+        .replace("#include <map_fragment>", "#include <map_fragment>\n float hs = hN(vec3(vHP.x * 240., vHP.y * 26., vHP.z * 240.)) * .65 + hN(vec3(vHP.x * 520., vHP.y * 60., vHP.z * 520.)) * .35; float hcl = hN(vHP * 34.);\n diffuseColor.rgb *= mix(.58, 1.22, hs) * mix(.85, 1.08, hcl);")
+        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n roughnessFactor = mix(.38, .78, hs);"); };
+    m.customProgramCacheKey = () => "hairStrands"; return m; }
   async function dress(inner, mn, L) {
     const P_ = LOOKP[mn], head = inner.getObjectByName("Head"); if (!P_ || !head) return; inner.updateMatrixWorld(true);
     const col = HCOL[L.c] || HCOL[0], T_ = new THREE.Matrix4().compose(new THREE.Vector3().fromArray(P_.t), new THREE.Quaternion(), new THREE.Vector3(P_.k, P_.k, P_.k)), I_ = new THREE.Matrix4();
@@ -554,6 +563,7 @@
   const prevB = {};
   /* ---------- controles táctiles (móvil/tableta): joystick a la izquierda y botones a la derecha ---------- */
   const TS = { on: false, x: 0, y: 0 };
+  const buzz = p => { if (!TS.on || !navigator.vibrate || window.STEP) return; try { navigator.vibrate(p); } catch (e) {} };   // vibración del móvil (golpeos, goles, entradas)
   (function touchUI() {
     const touch = window.TOUCHUI || ("ontouchstart" in window && matchMedia("(pointer: coarse)").matches); if (!touch) return; TS.on = true;
     const ui = document.createElement("div"); ui.id = "tui"; Object.assign(ui.style, { position: "fixed", inset: 0, pointerEvents: "none", zIndex: 5, userSelect: "none", webkitUserSelect: "none" }); document.body.appendChild(ui);
@@ -561,14 +571,19 @@
     Object.assign(base.style, { position: "absolute", left: "28px", bottom: "28px", width: "150px", height: "150px", borderRadius: "50%", background: "radial-gradient(circle,rgba(8,14,28,.25),rgba(8,14,28,.6))", border: "2px solid rgba(245,197,66,.55)", pointerEvents: "auto", touchAction: "none", boxShadow: "0 6px 18px #0007" });
     Object.assign(knob.style, { position: "absolute", left: "45px", top: "45px", width: "60px", height: "60px", borderRadius: "50%", background: "linear-gradient(180deg,#ffd86b,#f5c542)", boxShadow: "0 3px 10px #0008" }); base.appendChild(knob); ui.appendChild(base);
     let sid = null; const setK = (e) => { const r = base.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let dx = (e.clientX - cx) / 60, dy = (e.clientY - cy) / 60; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } TS.x = dx; TS.y = dy; knob.style.transform = `translate(${dx * 45}px,${dy * 45}px)`; };
-    base.addEventListener("pointerdown", e => { sid = e.pointerId; base.setPointerCapture(sid); setK(e); e.preventDefault(); });
-    base.addEventListener("pointermove", e => { if (e.pointerId === sid) setK(e); });
-    const end = e => { if (e.pointerId !== sid) return; sid = null; TS.x = TS.y = 0; knob.style.transform = ""; }; base.addEventListener("pointerup", end); base.addEventListener("pointercancel", end);
+    // joystick flotante (como en los juegos de móvil): aparece donde pones el pulgar en la mitad izquierda de la pantalla
+    const zone = document.createElement("div"); Object.assign(zone.style, { position: "absolute", left: 0, bottom: 0, width: "44%", height: "72%", pointerEvents: "auto", touchAction: "none" }); ui.insertBefore(zone, base);
+    const home = () => { base.style.left = "28px"; base.style.bottom = "28px"; base.style.top = ""; base.style.opacity = ".55"; }; home();
+    const startJ = e => { sid = e.pointerId; try { e.currentTarget.setPointerCapture(sid); } catch (er) {} if (e.currentTarget === zone) { const ux = clamp(e.clientX - 75, 6, innerWidth * .44 - 150), uy = clamp(e.clientY - 75, 60, innerHeight - 156); base.style.left = ux + "px"; base.style.top = uy + "px"; base.style.bottom = ""; }
+      base.style.opacity = "1"; setK(e); e.preventDefault(); };
+    zone.addEventListener("pointerdown", startJ); base.addEventListener("pointerdown", startJ);
+    const mv = e => { if (e.pointerId === sid) setK(e); }; zone.addEventListener("pointermove", mv); base.addEventListener("pointermove", mv);
+    const end = e => { if (e.pointerId !== sid) return; sid = null; TS.x = TS.y = 0; knob.style.transform = ""; home(); }; for (const el of [zone, base]) { el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end); }
     const B = [["TIRO", "Space", 0, 0, 88, "#e11d48", "ENTRADA"], ["PASE", "KeyJ", 104, 6, 74, "#16a34a", "CAMBIO"], ["HUECO", "KeyI", 14, 106, 66, "#2563eb", "PRESIÓN"], ["ESPRINT", "ShiftLeft", 196, 6, 60, "#f59e0b", "ESPRINT"], ["REGATE", "KeyG", 120, 92, 56, "#0ea5e9", "CONTENER"]];
     TS.btn = [];
     for (const [lb, code, rx, by, sz, col, lbDef] of B) { const b = document.createElement("div"); b.textContent = lb; TS.btn.push([b, lb, lbDef]);
       Object.assign(b.style, { position: "absolute", right: (24 + rx) + "px", bottom: (24 + by) + "px", width: sz + "px", height: sz + "px", borderRadius: "50%", background: "rgba(8,14,28,.62)", border: "3px solid " + col, color: "#fff", font: "800 " + (sz > 70 ? 15 : 12) + "px 'Barlow Condensed',system-ui", letterSpacing: ".06em", display: "grid", placeItems: "center", pointerEvents: "auto", touchAction: "none", boxShadow: "0 4px 12px #0008, inset 0 0 12px " + col + "55", backdropFilter: "blur(3px)" });
-      const dn = e => { K[code] = true; b.style.filter = "brightness(1.35)"; e.preventDefault(); }, up = () => { K[code] = false; b.style.filter = ""; };
+      const dn = e => { K[code] = true; b.style.filter = "brightness(1.35)"; buzz(8); e.preventDefault(); }, up = () => { K[code] = false; b.style.filter = ""; };
       b.addEventListener("pointerdown", dn); b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up); b.addEventListener("pointerleave", up); ui.appendChild(b); }
     const hp = document.getElementById("help"); if (hp) hp.style.display = "none"; const hb = document.getElementById("hb"); if (hb) hb.style.display = "none"; const en = document.querySelector('a[href="entrenamiento.html"]'); if (en) en.style.display = "none";
   })();
@@ -777,6 +792,7 @@
     o.after = () => { p.kickLock = false; p.v = Math.min(p.v, 3.5); };
   }
   function strike(p, r, left) {
+    if (p === M.human) buzz(r.k === "shot" ? 28 : 12);
     if (r.pen && M.penGK) { const G0 = M.penGK, gy = G0.gy, side = G0.side, hgt = G0.hgt; M.penGK = null;
       gkS[G0.t] = { mode: "dive", react: 0, t: .3, by: W / 2 + gy * 2.4, bz: hgt, pen: true, ws: gy !== 0 && gy === Math.sign(side) && Math.abs(side) < .92 && hgt < 2 ? Math.random() < .7 : gy === 0 && side === 0 }; }
     flushPose(p); const toe = left ? p.toes.L : p.toes.R; toe.getWorldPosition(tv);
@@ -1659,7 +1675,7 @@
     const tm = setTimeout(() => pickT("calma"), 25000); }
   /* ---------- goles, reloj y partido ---------- */
   function goalScored(side) { if (DR) { drGoal(side); return; } M.crowdEx = 1; if (M.so) { M.phase = "stop"; netSnd(); soResult(true); return; } M.evH++; if (M.shotLog && M.shotLog.length) M.shotLog[M.shotLog.length - 1].goal = true;
-    const t = own(0) === (side ? L : 0) ? 1 : 0; TEAMS[t].score++; M.goalT = simT; M.goalTeam = t; M.phase = "stop"; M.owner = null; coachReact(t, "gol"); later(.4, () => coachReact(1 - t, "encaja"));
+    const t = own(0) === (side ? L : 0) ? 1 : 0; TEAMS[t].score++; buzz(t === M.humanTeam ? [60, 50, 120] : 90); M.goalT = simT; M.goalTeam = t; M.phase = "stop"; M.owner = null; coachReact(t, "gol"); later(.4, () => coachReact(1 - t, "encaja"));
     const sc = M.last && M.last.t === t ? M.last : null, mins = curMin();
     M.goals.push({ m: Math.max(1, mins), s: t, sc: sc ? sc.name : (M.last ? M.last.name + " (p.p.)" : "—"), as: sc && M.assist && M.assist !== sc && M.assist.t === t ? M.assist.name : null, u: sc ? sc.u : null }); msg("¡GOOOL!", 2.4); later(1.2, () => tvGoal(t, sc ? sc.name : (M.last ? M.last.name + " (p.p.)" : "—"), Math.max(1, mins))); netSnd(); later(.12, () => SND.gol ? play("gol", .9) : applause(4, 1.4)); later(SND.gol ? 9 : 2.5, chant); updHud(); try { $("#sb").animate([{ transform: "scale(1)" }, { transform: "scale(1.18)", filter: "brightness(1.6)" }, { transform: "scale(1)" }], { duration: 900, iterations: 2 }); } catch (e) {}
     // celebración: el goleador corre hacia la esquina y se desliza de rodillas; los compañeros van a abrazarle
@@ -2003,7 +2019,7 @@
   // invitado: no calcula el partido; manda sus botones y dibuja la última foto del anfitrión
   // botones táctiles: sin el balón (también en un pase o balón suelto del rival) pasan a ENTRADA, CAMBIO, PRESIÓN y CONTENER
   function updBtns() { if (!TS.btn) return; const mine = M.owner ? M.owner.t === M.humanTeam : (M.pass && simT - M.pass.at < 2.5 ? M.pass.t === M.humanTeam : !(M.last && M.last.t !== M.humanTeam)), def = M.phase === "play" && !mine;
-    if (TS.def !== def) { TS.def = def; for (const [b, a, d] of TS.btn) b.textContent = def ? d : a; } }
+    if (TS.def !== def) { TS.def = def; for (const [b, a, d] of TS.btn) { const t = def ? d : a, w = parseFloat(b.style.width) || 60; b.textContent = t; b.style.fontSize = Math.min(w > 70 ? 15 : 12, Math.floor(w * 1.55 / Math.max(4, t.length))) + "px"; } } }
   function guestTick(dt) { if (NET.ended && M.phase !== "end") { M.phase = "end"; showEnd(); } simT += dt; const I = input(); lastI = I; if (M.msgT > 0) { M.msgT -= dt; if (M.msgT <= 0) $("#msg").style.opacity = 0; }
     NET.it = (NET.it || 0) + dt; if (NET.it >= 1 / 30) { NET.it = 0; let b = 0; NETB.forEach((k, i) => { if (I[k]) b |= 1 << i; }); netSend({ t: "i", mx: Math.round((I.mx || 0) * 100) / 100, my: Math.round((I.my || 0) * 100) / 100, b }); }
     const S2 = NET.snap; if (S2) { NET.snap = null; NET.last = S2;
