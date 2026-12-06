@@ -14028,7 +14028,7 @@ function aiTransfers(w) {
     const bs = cstr(buyer), bud = CAR.bud[buyer] || 0; if (bud < .5) continue;
     const xi = bestXI(buyer), weak = xi.slice().sort((a, b) => a.ov - b.ov)[0]; if (!weak) continue;
     const cand = []; for (let t = 0; t < 30; t++) { const k = KS[Math.floor(rnd() * KS.length)], s = cps(k); if (s[0] < 0 || s[0] === buyer) continue;
-      if (pinfo(k).pos !== weak.pos || s[1] <= weak.ov || s[1] > bs + 6) continue; if (s[0] === CAR.club) continue; const v = pval(k) * (1 + rnd() * .3); if (v > bud) continue; cand.push([k, v]); }
+      if (pinfo(k).pos !== weak.pos || s[1] <= weak.ov || s[1] > bs + 4) continue; if (s[0] === CAR.club) continue; if (cstr(s[0]) >= bs && ROST[s[0]].slice().sort((a2, b2) => cps(b2)[1] - cps(a2)[1]).indexOf(k) < 4) continue;   /* un club grande no vende a sus figuras a uno más pequeño */ const v = pval(k) * (1 + rnd() * .3); if (v > bud) continue; cand.push([k, v]); }
     if (!cand.length) continue; const [k, v] = cand.sort((a, b) => cps(b[0])[1] - cps(a[0])[1])[0], from = cps(k)[0];
     movePlayer(k, buyer, v); done++;
     if (CAR.liga[buyer] === CAR.liga[CAR.club] || CAR.liga[from] === CAR.liga[CAR.club] || cps(k)[1] >= 84) carNews("fichaje", `${pinfo(k).n} ficha por el ${cname(buyer)}`, `Llega desde el ${cname(from)} por ${money(v)}. ${gradeTxt(gradeDeal(k, buyer, v))}`);
@@ -14191,7 +14191,7 @@ function tryBuy(k, amt) {
   if (N.closed && N.s === CAR.season && N.win === (CAR.week < 21 ? "v" : "i")) return { ok: false, msg: `El ${cname(from)} no quiere volver a negociar hasta el próximo mercado.` };
   if (amt < N.need) { N.pat -= amt < N.need * .75 ? 2 : 1; if (N.pat <= 0) { N.closed = true; carSave(); return { ok: false, msg: `El ${cname(from)} se cansa y rompe las negociaciones hasta el próximo mercado.` }; }
     const cnt = Math.round((N.need + (N.need - amt) * (.35 * N.pat)) * 10) / 10; carSave(); return { ok: false, counter: cnt, msg: `El ${cname(from)} rechaza la oferta y contraoferta: ${money(cnt)}. (Paciencia: ${"●".repeat(N.pat)}${"○".repeat(3 - N.pat)})` }; }
-  const rep = cstr(CAR.club), willing = s[1] <= rep + 6 || rnd() < .25 + CAR.afi / 400;
+  const rep = cstr(CAR.club), gap = s[1] - rep, willing = gap <= 5 || (!(s[1] >= 85 && rep < 79) && rnd() < Math.max(0, .3 - (gap - 5) * .07) + CAR.afi / 700);   /* las estrellas no se van a un club muy inferior */
   if (!willing) return { ok: false, msg: `${pinfo(k).n} no quiere venir: prefiere un club de más nivel.` };
   return { ok: false, contract: true, amt };
 }
