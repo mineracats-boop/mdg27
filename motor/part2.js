@@ -864,10 +864,10 @@
         if (ball.z > 1.8 || hs > 19) return false;
         const fh = hum && lastI.dir != null ? lastI.dir : p.h, k = clamp(1.1 + p.v * .7, 1, 5); ball.vx = Math.cos(fh) * k; ball.vy = Math.sin(fh) * k; ball.vz = -.5; ball.wx = ball.wy = ball.wz = 0;
         startOne(p, Math.random() < .5 ? "Receive" : "Receive_M", { ts: 1.5, t0: .45, end: 1.05, rootScale: 0, h0: p.h, fadeIn: .06 }); M.owner = null; touchBy(p); ball.hdrT = simT; touchSfx(4); return true; } }
-    const attacking = cmd === "shot" || (cmd !== "pass" && prog(tg, p.x) > .74 && Math.abs(p.y - W / 2) < 20 && Math.cos(angD(Math.atan2(W / 2 - p.y, gx - p.x), M.dirOf[tg] > 0 ? 0 : Math.PI)) > .3);
+    const dGh = Math.hypot(gx - p.x, W / 2 - p.y), attacking = (cmd === "shot" && dGh < 22) || (cmd !== "pass" && dGh < 15 && prog(tg, p.x) > .74 && Math.abs(p.y - W / 2) < 20 && Math.cos(angD(Math.atan2(W / 2 - p.y, gx - p.x), M.dirOf[tg] > 0 ? 0 : Math.PI)) > .3);
     let tx, ty, tz, sp;
-    if (attacking) { const g = GKP(1 - tg), side = Math.sign(W / 2 - g.y) || (Math.random() < .5 ? -1 : 1), q = clamp((p.st.sho + p.st.phy) / 170, .4, 1) * (duel ? .8 : 1);
-      tx = gx + M.dirOf[tg] * .2; ty = W / 2 + side * (.8 + Math.random() * 2.4) + (Math.random() - .5) * (1 - q) * 4; tz = Math.random() < .6 ? .25 : 1.2 + Math.random() * 1.2; sp = (12 + p.st.phy * .045) * (.85 + q * .15); TEAMS[tg].stats.sh++; }
+    if (attacking) { const g = GKP(1 - tg), side = Math.sign(W / 2 - g.y) || (Math.random() < .5 ? -1 : 1), q = clamp((p.st.sho + p.st.phy) / 170, .4, 1) * (duel ? .8 : 1) * (dGh > 13 ? clamp(1 - (dGh - 13) * .06, .45, 1) : 1) * (ball.vz < -8 ? .7 : 1);   /* de lejos o con el balón cayendo a plomo (un saque de puerta) el cabezazo sale flojo y desviado */
+      tx = gx + M.dirOf[tg] * .2; ty = W / 2 + side * (.8 + Math.random() * 2.4) + (Math.random() - .5) * (1 - q) * 4; tz = Math.random() < .6 ? .25 : 1.2 + Math.random() * 1.2; sp = (12 + p.st.phy * .045) * (.85 + q * .15) * (dGh > 12 ? clamp(1 - (dGh - 12) * .035, .6, 1) : 1); TEAMS[tg].stats.sh++; }
     else if (cmd === "pass") { const mate = mateInDir(p, lastI.dir != null ? lastI.dir : p.h, 30) || bestMate(p, 25); tx = mate ? mate.x : p.x + M.dirOf[tg] * 15; ty = mate ? mate.y : p.y; tz = 0; sp = 11; }
     else { const defending = prog(tg, p.x) < .35; const mate = defending ? null : bestMate(p, 25); tx = mate ? mate.x : p.x + M.dirOf[tg] * 22; ty = mate ? mate.y : clamp(p.y + (p.y < W / 2 ? -8 : 8), 2, W - 2); tz = 0; sp = defending ? 15 : 12; }
     const D = Math.hypot(tx - ball.x, ty - ball.y), t = D / sp, a = Math.atan2(ty - ball.y, tx - ball.x);
@@ -1485,7 +1485,14 @@
       for (const p of team(def)) { const fr = STREET ? 5 : 9.5; if (!p.gk && Math.hypot(p.x - ball.x, p.y - ball.y) < fr - .3) { const a = Math.atan2(p.y - ball.y, p.x - ball.x); p.x = ball.x + Math.cos(a) * fr; p.y = ball.y + Math.sin(a) * fr; } }
       if (dG < 34 && !indirect) { // barrera
         const a = Math.atan2(W / 2 - ball.y, gd - ball.x), n = STREET ? 1 : dG < 22 ? 4 : 3, wall = team(def).filter(p => !p.gk).sort((a2, b2) => dist(a2, ball) - dist(b2, ball)).slice(0, n);
-        wall.forEach((p, i) => { const off = (i - (n - 1) / 2) * .62 + .3; const wd = STREET ? 4.5 : 9.15; p.x = ball.x + Math.cos(a) * wd - Math.sin(a) * off; p.y = ball.y + Math.sin(a) * wd + Math.cos(a) * off; p.h = p.mh = a + Math.PI; p.wall = true; }); M.wallP = wall; } }
+        wall.forEach((p, i) => { const off = (i - (n - 1) / 2) * .62 + .3; const wd = STREET ? 4.5 : 9.15; p.x = ball.x + Math.cos(a) * wd - Math.sin(a) * off; p.y = ball.y + Math.sin(a) * wd + Math.cos(a) * off; p.h = p.mh = a + Math.PI; p.wall = true; }); M.wallP = wall; }
+      // en las faltas el equipo que saca sube: si es cerca del área, 5-6 rematadores (los más fuertes, también los centrales) al área, cada uno con su marcador
+      if (!STREET) { const att = team(atk).filter(p => !p.gk && p !== taker), pg = prog(atk, ball.x);
+        if (pg > .55) { const runners = att.slice().sort((a2, b2) => (b2.st.phy + (b2.cat === "fwd" ? 15 : 0)) - (a2.st.phy + (a2.cat === "fwd" ? 15 : 0))).slice(0, dG < 34 ? 5 : 6);
+          runners.forEach((p, i) => { p.x = fx(atk, .855 + (i % 2) * .035); p.y = W / 2 + (i - (runners.length - 1) / 2) * 4.3; });
+          const dd = team(def).filter(p => !p.gk && !p.wall); runners.forEach((r, i) => { const d = dd[i]; if (d) { d.x = r.x + M.dirOf[atk] * 1; d.y = r.y + .6; } });
+          for (const p of att) if (!runners.includes(p) && prog(atk, p.x) < .5) p.x = fx(atk, .5); }
+        else for (const p of att) p.x = fx(atk, Math.min(.9, prog(atk, p.x) + .12)); } }
     else if (type === "pen") { taker = M.so && M.so.taker && !M.so.taker.sent ? M.so.taker : team(atk).filter(p => !p.gk).sort((a, b) => b.st.sho - a.st.sho)[0]; ball.x = gd - M.dirOf[atk] * (STREET ? 4.2 : 11);   // en la jaula el punto de penalti pintado está a 4,2 m ball.y = W / 2;
       for (const p of P) { if (p.gk || p === taker) continue; if (prog(atk, p.x) > .82) p.x = fx(atk, .8 - Math.random() * .05); } const g = GKP(def); g.x = gd; g.y = W / 2; }
     if (taker) { const tgt = type === "corner" || type === "throw" ? { x: L / 2, y: W / 2 } : { x: gd, y: W / 2 };
@@ -1541,7 +1548,7 @@
         if (sh && k !== "lob" && (k === "pass" || Math.random() < .55)) { mate = sh; k = "pass"; }
         else { mate = mates.filter(q => prog(t, q.x) > (STREET ? .35 : .45)).sort((a, b) => (free(b) + prog(t, b.x) * 10) - (free(a) + prog(t, a.x) * 10))[0] || mates[0]; k = "lob"; } }
       if (k === "pass" && dist(mate, p) > (STREET ? 16 : 32)) k = "lob";
-      passTo(p, mate, k, k === "lob" ? .95 : .6); return; }
+      passTo(p, mate, k, k === "lob" ? .8 : .6); return; }   /* saque de puerta largo, pero no a las nubes */
     if (s.type === "pen") { M.penT = simT;
       // como en DLS: el stick marca el sitio (suelto = al centro) y la potencia la altura; a tope te arriesgas a mandarla arriba
       let side, hgt; const pw = go.ai ? .45 + Math.random() * .4 : (go.p || .5);
@@ -1625,10 +1632,20 @@
   // nombres encima de los jugadores (también los rivales); se elige en la pausa: todos, solo rivales o solo el tuyo
   const NOMS = ["Todos", "Rivales", "Solo el mío"]; M.noms = (() => { try { return +localStorage.getItem("mdg27noms") || 0; } catch (e) { return 0; } })();
   const ntag = new Map(); function nomTag(p) { let d = ntag.get(p); if (!d) { d = document.createElement("div"); Object.assign(d.style, { position: "fixed", left: 0, top: 0, pointerEvents: "none", font: (TS.on ? "800 13px" : "800 11px") + " 'Barlow Condensed',system-ui", letterSpacing: ".03em", textShadow: "0 1px 2px #000,0 0 3px #000", whiteSpace: "nowrap", transform: "translate(-50%,-100%)", zIndex: 4 }); document.body.appendChild(d); ntag.set(p, d); } return d; }
-  function nomFrame() { const off = M.replay || M.intro || M.noms === 2; for (const p of P) { const d = nomTag(p); if (off || p.sent || p === M.human || (M.noms === 1 && p.t === (M.humanTeam >= 0 ? M.humanTeam : 0))) { d.style.display = "none"; continue; }
+  // nombres: el más cercano al balón primero y sin montarse unos encima de otros; los que se solapan se ocultan.
+  // Los de jugadores que ya no están (cambios, expulsados) se quitan.
+  function nomFrame() { const off = M.replay || M.intro || M.noms === 2, inP = new Set(P);
+    for (const [q, d] of ntag) if (!inP.has(q)) { d.remove(); ntag.delete(q); }
+    const C = [], fs = TS.on ? 13 : 11;
+    for (const p of P) { const d = nomTag(p); if (off || p.sent || p === M.human || (M.noms === 1 && p.t === (M.humanTeam >= 0 ? M.humanTeam : 0))) { d.style.display = "none"; continue; }
       _pv.copy(P3(p.x, p.y, 2.05)).project(cam); if (_pv.z >= 1 || Math.abs(_pv.x) > 1.05 || Math.abs(_pv.y) > 1.05) { d.style.display = "none"; continue; }
-      d.style.display = ""; d.style.left = ((_pv.x + 1) / 2 * innerWidth) + "px"; d.style.top = ((1 - _pv.y) / 2 * innerHeight) + "px"; const n = (p.num ? p.num + " " : "") + apel(p.name);
-      if (d.dataset.n !== n) { d.dataset.n = n; d.textContent = n; d.style.color = p.t === (M.humanTeam >= 0 ? M.humanTeam : 0) ? "#ffffff" : "#ffd0d0"; } } }
+      C.push({ p, d, x: (_pv.x + 1) / 2 * innerWidth, y: (1 - _pv.y) / 2 * innerHeight, k: Math.hypot(p.x - ball.x, p.y - ball.y) }); }
+    C.sort((a, b) => a.k - b.k); const R = [];
+    if (M.human) { _pv.copy(P3(M.human.x, M.human.y, 2.05)).project(cam); R.push({ x: (_pv.x + 1) / 2 * innerWidth, y: (1 - _pv.y) / 2 * innerHeight - 10, w: 120, h: 34 }); }
+    for (const c of C) { const n = (c.p.num ? c.p.num + " " : "") + apel(c.p.name), w = n.length * fs * .52 + 6, h = fs + 4;
+      if (R.some(r => Math.abs(r.x - c.x) < (r.w + w) / 2 && Math.abs(r.y - c.y) < (r.h + h) / 2)) { c.d.style.display = "none"; continue; }
+      R.push({ x: c.x, y: c.y, w, h }); c.d.style.display = ""; c.d.style.left = c.x + "px"; c.d.style.top = c.y + "px";
+      if (c.d.dataset.n !== n) { c.d.dataset.n = n; c.d.textContent = n; c.d.style.color = c.p.t === (M.humanTeam >= 0 ? M.humanTeam : 0) ? "#ffffff" : "#ffd0d0"; } } }
   // marcador: en el móvil se puede encoger (tocándolo) a una pastilla pequeña con el resultado y el minuto
   const sbm = document.createElement("div"); sbm.id = "sbm"; Object.assign(sbm.style, { position: "fixed", left: "10px", top: "8px", zIndex: 6, display: "none", background: "rgba(8,16,36,.82)", color: "#fff", font: "800 14px 'Barlow Condensed',system-ui", padding: "5px 11px", borderRadius: "999px", border: "1px solid rgba(255,216,107,.5)", cursor: "pointer", letterSpacing: ".04em" }); document.body.appendChild(sbm);
   const tactil = matchMedia && matchMedia("(pointer:coarse)").matches; M.sbMini = (() => { try { const v = localStorage.getItem("mdg27sbmini"); return v == null ? tactil : v === "1"; } catch (e) { return tactil; } })();
@@ -1754,6 +1771,11 @@
   /* ---------- banquillo y cambios (máximo 5); la IA cambia a los cansados en la segunda parte ---------- */
   const BN = [["Arenas", "Bueno", "Cordero", "Escobar", "Fuentes", "Galán", "Herrera"], ["Ekström", "Fofana", "Grünberg", "Ishikawa", "Kowalski", "Lindgren", "Novak"]];
   TEAMS.forEach((T, t) => { const src = EMB && EMB.teams[t].bench; T.bench = (src && src.length ? src : BN[t].map((n, i) => ({ n, role: i === 0 ? "POR" : ["DFC", "MC", "MC", "DC", "ED", "LI"][i - 1] }))).map((d, i) => Object.assign({ num: 12 + i, used: false }, d)); T.subs = 0; });
+  // jugadores sustituidos: salen andando por la banda más cercana y luego desaparecen
+  const LEAVE = [];
+  function leaveStep(dt) { for (let i = LEAVE.length - 1; i >= 0; i--) { const a = LEAVE[i]; a.leaveT += dt; const ty = a.y < W / 2 ? -2.2 : W + 2.2, dy = ty - a.y;
+      a.mh = a.h = Math.atan2(dy, 0.0001); a.v = Math.min(1.5, Math.abs(dy) * 2); a.y += Math.sign(dy) * a.v * dt; stepOne(a, dt); pose(a, dt, FWD); place(a, dt);
+      if (Math.abs(dy) < .2 || a.leaveT > 14) { a.wrap.removeFromParent(); LEAVE.splice(i, 1); } } }
   async function doSub(outP, bi) {
     const T = TEAMS[outP.t], b = T.bench[bi]; if (!b || b.used || T.subs >= 5 || outP.sent) return false; const gkk = b.role === "POR";
     if (gkk !== !!outP.gk) return false; b.used = true; T.subs++;
@@ -1765,7 +1787,7 @@
       x: outP.t ? L / 2 + 2 : L / 2 - 2, y: -1.5, h: Math.PI / 2, mh: Math.PI / 2, yel: 0 });
     for (const n of WARM_L) { if (!META[n]) continue; const ac = a.act(n); if (ac) { ac.play(); ac.paused = true; ac.setEffectiveWeight(0); } }
     a.bones = []; a.inner.traverse(o => { if (o.isBone) a.bones.push(o); }); if (a.bones.length !== outP.bones.length) M.noReplay = true;
-    const k = P.indexOf(outP); P[k] = a; ACT[ACT.indexOf(outP)] = a; outP.wrap.removeFromParent(); if (M.lockP === outP) { M.lockP = null; M.human = null; M.lockOut = true; } else if (EMB && EMB.lock && a.u === EMB.lock) { M.lockP = a; M.human = a; } if (M.human === outP) setHuman(a); if (M.owner === outP) M.owner = null;
+    const k = P.indexOf(outP); P[k] = a; ACT[ACT.indexOf(outP)] = a; outP.one = null; outP.leaveT = 0; LEAVE.push(outP);   /* el que sale se va andando hasta la banda */ if (M.lockP === outP) { M.lockP = null; M.human = null; M.lockOut = true; } else if (EMB && EMB.lock && a.u === EMB.lock) { M.lockP = a; M.human = a; } if (M.human === outP) setHuman(a); if (M.owner === outP) M.owner = null;
     if (ball.hold === outP) ball.hold = a;
     msg("CAMBIO · entra " + b.n + " por " + outP.name, 2.2); return true; }
   function aiSubs() { if (DR || M.phase !== "set" || M.subBusy || M.so) return;
@@ -1923,6 +1945,9 @@
     netSend({ t: "s", b: [r(ball.x), r(ball.y), r(ball.z)], p: P.map(p => [r(p.x), r(p.y), r(p.h), r(p.v), p.one ? p.one.n : 0, p.one ? r(p.one.t) : 0, p.one ? r(p.one.ts) : 0, p.wrap.visible ? 1 : 0]),
       sc: [TEAMS[0].score, TEAMS[1].score], ck: $("#clock").textContent, ph: M.phase, h: [P.indexOf(M.human), R2 ? P.indexOf(R2.human) : -1], ex: r(M.crowdEx || 0), ev: NET.ev.splice(0) }); }
   // invitado: no calcula el partido; manda sus botones y dibuja la última foto del anfitrión
+  // botones táctiles: sin el balón (también en un pase o balón suelto del rival) pasan a ENTRADA, CAMBIO, PRESIÓN y CONTENER
+  function updBtns() { if (!TS.btn) return; const mine = M.owner ? M.owner.t === M.humanTeam : (M.pass && simT - M.pass.at < 2.5 ? M.pass.t === M.humanTeam : !(M.last && M.last.t !== M.humanTeam)), def = M.phase === "play" && !mine;
+    if (TS.def !== def) { TS.def = def; for (const [b, a, d] of TS.btn) b.textContent = def ? d : a; } }
   function guestTick(dt) { if (NET.ended && M.phase !== "end") { M.phase = "end"; showEnd(); } simT += dt; const I = input(); lastI = I; if (M.msgT > 0) { M.msgT -= dt; if (M.msgT <= 0) $("#msg").style.opacity = 0; }
     NET.it = (NET.it || 0) + dt; if (NET.it >= 1 / 30) { NET.it = 0; let b = 0; NETB.forEach((k, i) => { if (I[k]) b |= 1 << i; }); netSend({ t: "i", mx: Math.round((I.mx || 0) * 100) / 100, my: Math.round((I.my || 0) * 100) / 100, b }); }
     const S2 = NET.snap; if (S2) { NET.snap = null; NET.last = S2;
@@ -1938,7 +1963,7 @@
     if (NET.bt) { const ox = ball.x, oy = ball.y; ball.x += (NET.bt[0] - ball.x) * k; ball.y += (NET.bt[1] - ball.y) * k; ball.z += (NET.bt[2] - ball.z) * k; ball.vx = (ball.x - ox) / Math.max(dt, 1e-3); ball.vy = (ball.y - oy) / Math.max(dt, 1e-3);
       ballMesh.position.copy(P3(ball.x, ball.y, ball.z + BR)); const bs = Math.hypot(ball.vx, ball.vy); if (bs > .05) ballMesh.rotateOnWorldAxis(new THREE.Vector3(ball.vy, 0, -ball.vx).normalize(), -bs * dt / BR); }
     if (M.human) { ring.visible = true; ring.position.copy(P3(M.human.x, M.human.y, .03)); } else ring.visible = false;
-    if (TS.btn) { const mine = M.owner ? M.owner.t === M.humanTeam : (M.pass && simT - M.pass.at < 2.5 ? M.pass.t === M.humanTeam : !(M.last && M.last.t !== M.humanTeam)), def = M.phase === "play" && !mine; /* sin el balón (también en un pase o balón suelto del rival) = botones de defensa */ if (TS.def !== def) { TS.def = def; for (const [b, a, d] of TS.btn) b.textContent = def ? d : a; } }   // botones táctiles: cambian al defender
+    updBtns();   // botones táctiles: cambian al defender
     crowdSound(); if (CROWD) { CROWD.U.uT.value += dt; CROWD.U.uEx.value = M.crowdEx; const gk = M.goalTeam != null && simT - M.goalT < 14, e = M.crowdEx; CROWD.U.uExT.value.set(gk ? (M.goalTeam === 0 ? e : Math.min(e, .08)) : e, gk ? (M.goalTeam === 1 ? e : Math.min(e, .08)) : e); } camera(dt); }
   // menús del partido con el mando (pausa, cambios, controles, salir): stick o cruceta para moverse, aceptar y atrás
   const UIP = { prev: [], sel: null, rep: 0, dir: null };
@@ -2167,12 +2192,14 @@
     outOfPlay();
     for (let t = 0; t < 2; t++) gkStep(t, dt);
     for (const p of P) { pose(p, dt, p.gk && !p.run ? (p.t ? GKT2 : GKT) : p.inj && p.v < 2.6 ? INJ : p === M.human ? FWD : p.cat === "fwd" ? FWDo : FWDS[p.i % 3]); place(p, dt); }
+    leaveStep(dt);
     for (const a of OFF) { offStep(a, dt); pose(a, dt, FWD); place(a, dt); if (a.cardT > simT) { flushPose(a); a.wrap.updateMatrixWorld(true); raiseArm(a); } }
     if (ball.hold && !(M.set && M.set.type === "throw")) { const g = ball.hold; if (g.gk && gkS[g.t].mode !== "throw") gkHands(g); }
     ballMesh.position.copy(P3(ball.x, ball.y, ball.z + BR));
     const bs = Math.hypot(ball.vx, ball.vy); if (bs > .05) ballMesh.rotateOnWorldAxis(new THREE.Vector3(ball.vy, 0, -ball.vx).normalize(), -bs * dt / BR);
     for (const n of nets) { if (!(n.hit > 0) && !n.dirty) continue; n.hit = Math.max(0, (n.hit || 0) - dt * 1.4); n.dirty = n.hit > 0; const hp = P3(n.hx || 0, n.hy || 0, n.hz || 0), ar = n.mesh.geometry.attributes.position, wp = n.wpos, amp = Math.sin(Math.min(1, n.hit) * Math.PI * .5) * (STREET ? .35 : .5) * n.sgn;
       for (let i = 0; i < ar.count; i++) { const dx = wp[i * 3] - hp.x, dy = wp[i * 3 + 1] - hp.y, dz = wp[i * 3 + 2] - hp.z, w = Math.exp(-(dx * dx + dy * dy + dz * dz) / .9); ar.array[i * 3 + 2] = n.base[i * 3 + 2] + w * amp; } ar.needsUpdate = true; }
+    updBtns();
     if (M.human) { ring.visible = true; ring.position.copy(P3(M.human.x, M.human.y, .03)); } else ring.visible = false;
     crowdSound(); if (M.phase === "play" && !window.STEP && Math.random() < dt / 40) chant();
     recQ = true;
