@@ -212,7 +212,7 @@
   const PJM = window.PJM || ["pn01", "pn02", "pn03", "pn04", "pn05", "pn06", "pn07", "pn08", "pn09", "pn10", "pn11", "pn12", "pj01", "pj05", "pj02", "pj07", "pj11", "pj14", "pj03", "pj04", "pj06", "pj08"];
   /* ---------- aspecto de cada jugador: cuerpo calvo (cv1..cv5, Meshy) + pelo (h01..h12 Vincent Page, h13..h18 MotionStudioArts, h19 OCBacon; CC-BY 4.0) + color + barba (b1..b4)
      Los jugadores reales vienen por nombre en m3d/looks.txt ("cuerpo|pelo|color|barba", p. ej. "cv4|h03|1|b3"); el resto, al azar pero siempre igual para el mismo nombre ---------- */
-  const LOOKP = { cv1: { k: 1.0946, t: [-.0003, 1.82, -.0125] }, cv2: { k: 1.1006, t: [.0002, 1.82, .0122] }, cv3: { k: 1.1486, t: [-.0004, 1.82, .0233] }, cv4: { k: 1.1689, t: [.0008, 1.82, .0099] }, cv5: { k: 1.1332, t: [.0002, 1.82, .0245] } };
+  const LOOKP = { cv1: { k: 1.0946, t: [-.0003, 1.82, -.0125] }, cv2: { k: 1.1006, t: [.0002, 1.82, .0122] }, cv3: { k: 1.1486, t: [-.0004, 1.82, .0233] }, cv4: { k: 1.1689, t: [.0008, 1.82, .0099] }, cv5: { k: 1.1332, t: [.0002, 1.82, .0245] }, cv6: { k: 1.135, t: [0.0003, 1.82, -0.0152] }, cv7: { k: 1.1488, t: [0.0006, 1.82, 0.0055] }, cv8: { k: 1.1853, t: [-0.0115, 1.82, -0.0078] }, cv9: { k: 1.1341, t: [-0.0002, 1.82, -0.0186] }, cv10: { k: 1.1289, t: [0.0005, 1.82, -0.0043] }, cv11: { k: 1.1638, t: [-0.0012, 1.82, -0.0176] }, cv12: { k: 1.1577, t: [-0.0001, 1.82, -0.008] }, cv13: { k: 1.1145, t: [0.0004, 1.82, -0.0025] } };
   const HCOL = ["#0e0a07", "#24170e", "#3a2414", "#5a3b20", "#8a5c2e", "#b8894a", "#d9bb7c", "#7c3214", "#8c8c8c", "#e6e0d2"];   // negro, castaños, rubios, pelirrojo, canoso, blanco
   let LOOKS = {}; try { LOOKS = JSON.parse(await asset("looks")) || {}; } catch (e) { LOOKS = {}; }
   const hshL = s => [...String(s)].reduce((h, c) => (h * 131 + c.charCodeAt(0)) >>> 0, 17);
@@ -220,12 +220,22 @@
   const NPART = new Set(["mac", "mc", "van", "von", "de", "der", "den", "di", "da", "do", "dos", "das", "del", "della", "la", "le", "el", "al", "ben", "bin", "ter", "ten", "st.", "san", "du", "dal", "dei", "y"]);
   const apel = n => { const w = String(n || "").trim().split(/\s+/); if (w.length < 2) return w[0] || ""; const l = w[w.length - 1].toLowerCase().replace(/\.$/, "");
     if (w.length === 2 && ["júnior", "junior", "jr"].includes(l)) return w[0] + " Jr."; let i = w.length - 1; while (i > 0 && NPART.has(w[i - 1].toLowerCase())) i--; return w.slice(i).join(" "); };
-  function lookOf(name, team) {   // "Nombre@Equipo" manda sobre "Nombre" (p. ej. Messi del Barça 2009 con melena y el actual con barba)
-    const s = name && (LOOKS[name + "@" + team] || LOOKS[name]);
-    if (s) { const [m, h, c, b] = String(s).split("|"); return { m, h: h && h !== "-" ? h : null, c: +c || 0, b: b && b !== "-" ? b : null }; }
+  // cuerpos nuevos (dic 2026): 8 genéricos rectos y con caras realistas. Los códigos antiguos de looks.txt (cv1..cv5) pasan al cuerpo nuevo de su mismo tono de piel;
+  // la nacionalidad afina: Asia → cv11, mundo árabe → cv12, Latinoamérica → cv13 (si su tono encaja)
+  const NEWB = { cv1: ["cv6", "cv9"], cv2: ["cv7", "cv13"], cv3: ["cv8", "cv12"], cv4: ["cv10", "cv8"], cv5: ["cv9", "cv6"] };
+  const NAC_AS = /jap|core|china|corea|vietn|tailand|indones|filip|uzbek|kazaj/i, NAC_AR = /marrue|argel|tún|tun|egip|arabia|saud|catar|qatar|irak|siria|jordan|líban|liban|emirat|kuwait|oman|omán|bahr|palest|libia|ir[aá]n/i,
+    NAC_LA = /argent|urug|chile|colomb|m[eé]xic|per[uú]|venez|paragu|ecuad|bolivi|costa rica|hondur|guatem|panam|salvador|cuba|dominic/i, NAC_AF = /nigeria|ghana|camer|senegal|costa de marfil|mal[ií]|guinea|congo|angola|gamb|burkina|togo|ben[ií]n|zambia|zimb|keni|etiop|sud[aá]n|cabo verde|mozamb|sierra|liberia|gab[oó]n|jamaica|hait/i;
+  const bodyFor = (m, nac, h) => { const n = String(nac || "");
+    if (NAC_AS.test(n)) return "cv11"; if (NAC_AR.test(n) && m !== "cv4") return "cv12";
+    if (NAC_LA.test(n) && (m === "cv1" || m === "cv2") && h % 3 === 0) return "cv13";
+    const L = NEWB[m]; return L ? L[h % L.length] : m; };
+  function lookOf(name, team, nac) {   // "Nombre@Equipo" manda sobre "Nombre" (p. ej. Messi del Barça 2009 con melena y el actual con barba)
+    const s = name && (LOOKS[name + "@" + team] || LOOKS[name]), hh = hshL(name || "x");
+    if (s) { const [m, h, c, b] = String(s).split("|"); return { m: bodyFor(m, nac, hh), h: h && h !== "-" ? h : null, c: +c || 0, b: b && b !== "-" ? b : null }; }
     let h = hshL(name || Math.random()); const nx = k => { const v = h % k; h = Math.floor(h / k) ^ (h * 2654435761 >>> 7); h >>>= 0; return v; };
-    const m = "cv" + (1 + nx(5)), hr = nx(100), hair = hr < 80 ? "h" + String(1 + nx(19)).padStart(2, "0") : hr < 94 ? "r1" : null;
-    const col = m === "cv1" ? [0, 1, 2, 3, 3, 4, 5, 6, 7][nx(9)] : m === "cv2" ? [0, 1, 1, 2, 3][nx(5)] : [0, 0, 1][nx(3)];
+    const n = String(nac || ""), tone = NAC_AF.test(n) ? ["cv10", "cv8", "cv8"][nx(3)] : NAC_AS.test(n) ? "cv11" : NAC_AR.test(n) ? "cv12" : NAC_LA.test(n) ? ["cv13", "cv7", "cv6", "cv8"][nx(4)] : n ? ["cv6", "cv9", "cv7", "cv6", "cv9", "cv8", "cv10", "cv13"][nx(8)] : ["cv6", "cv7", "cv8", "cv9", "cv10", "cv11", "cv12", "cv13"][nx(8)];
+    const m = tone, hr = nx(100), hair = hr < 80 ? "h" + String(1 + nx(19)).padStart(2, "0") : hr < 94 ? "r1" : null;
+    const col = m === "cv6" || m === "cv9" ? [0, 1, 2, 3, 3, 4, 5, 6, 7][nx(9)] : m === "cv8" || m === "cv10" ? [0, 0, 1][nx(3)] : [0, 1, 1, 2][nx(4)];
     const br = nx(100), b = br < 45 ? null : br < 72 ? "b3" : br < 88 ? "b1" : br < 95 ? "b2" : "b4";
     return { m, h: hair, c: col, b };
   }
@@ -362,7 +372,7 @@
       const role = roles[i], R = ROLE[role] || ROLE.MC, gkk = i === 0 || role === "POR", d = src ? src[i] : null;
       if (DRN_ && !gkk && i > DRN_[t]) continue;
       const numb = d && d.num ? d.num : [1, 3, 4, 5, 2, 8, 6, 10, 11, 9, 7][i]; setLoad("jugadores " + (t * NP + i + 1) + "/" + 2 * NP);
-      const lk = gkk || window.PJM ? null : lookOf(d ? (d.full || d.n) : NAMES[t][i] + t, TEAMS[t].name), mdl = gkk ? TEAMS[t].gkModel : lk ? lk.m : PJM[(i - 1 + t * 10) % PJM.length];
+      const lk = gkk || window.PJM ? null : lookOf(d ? (d.full || d.n) : NAMES[t][i] + t, TEAMS[t].name, d && d.nac), mdl = gkk ? TEAMS[t].gkModel : lk ? lk.m : PJM[(i - 1 + t * 10) % PJM.length];
       const a = await makeActor(mdl, gkk ? (t ? ["#f59e0b", "#1f2937"] : ["#16a34a", "#111827"]) : TEAMS[t].kit, numb, gkk ? 9 : TEAMS[t].des, lk);
       const r = () => 68 + Math.floor(Math.random() * 20), S0 = d && d.st ? d.st : null, sv = (k, def) => S0 && S0[k] != null ? +S0[k] : def;
       const st = { pac: sv("pac", r()), acc: sv("pac", r()), agi: sv("dri", r()), dri: sv("dri", r()), sho: sv("sho", r()), pas: sv("pas", r()), def: sv("def", r()), phy: sv("phy", r()), gk: gkk ? (d && d.ov ? +d.ov : 82) : 40 };
@@ -1794,7 +1804,7 @@
   async function doSub(outP, bi) {
     const T = TEAMS[outP.t], b = T.bench[bi]; if (!b || b.used || T.subs >= 5 || outP.sent) return false; const gkk = b.role === "POR";
     if (gkk !== !!outP.gk) return false; b.used = true; T.subs++;
-    const usedM = new Set(P.filter(q => q.t === outP.t).map(q => q.model)), lkS = gkk || window.PJM ? null : lookOf(b.full || b.n, T.name), model = gkk ? "gn03" : lkS ? lkS.m : (PJM.find(m => !usedM.has(m)) || PJM[(outP.i * 7 + T.subs) % PJM.length]);
+    const usedM = new Set(P.filter(q => q.t === outP.t).map(q => q.model)), lkS = gkk || window.PJM ? null : lookOf(b.full || b.n, T.name, b.nac), model = gkk ? "gn03" : lkS ? lkS.m : (PJM.find(m => !usedM.has(m)) || PJM[(outP.i * 7 + T.subs) % PJM.length]);
     let a; try { a = await makeActor(model, gkk ? (outP.t ? ["#f59e0b", "#1f2937"] : ["#16a34a", "#111827"]) : T.kit, b.num, gkk ? 9 : T.des, lkS); } catch (e) { b.used = false; T.subs--; return false; }
     const r = () => 66 + Math.floor(Math.random() * 18), S0 = b.st, sv = (k, d) => S0 && S0[k] != null ? +S0[k] : d;
     const st = { pac: sv("pac", r()), acc: sv("pac", r()), agi: sv("dri", r()), dri: sv("dri", r()), sho: sv("sho", r()), pas: sv("pas", r()), def: sv("def", r()), phy: sv("phy", r()), gk: gkk ? (b.ov ? +b.ov : 78) : 40 };
