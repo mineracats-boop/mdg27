@@ -313,6 +313,17 @@
       else objs.forEach((o, i) => { o.material = mat; o.geometry.dispose ? null : null; const g = geos[i]; const inv = new THREE.Matrix4().copy(o.matrixWorld).invert(); g.applyMatrix4(inv); o.geometry = g; }); }
     return { piezas: nb, grupos: merged };
   }
+  // postura: las animaciones (pasadas de Mixamo al esqueleto de Meshy) llevan el cuello y la cabeza ~15° hacia delante y el pecho muy echado al correr
+  // -> "jorobados". Se corrige girando cuello y cabeza hacia atrás (y el pecho al correr) sobre el eje lateral del cuerpo
+  const POST_RUN = /Run|Sprint|Jog(Forward|ging)/, POST_SKIP = /^Fallen|Lying|Ms|Moc|Celeb|Kneel|Sit/;
+  function postura(g, clip, n) { if (!clip || POST_SKIP.test(n) || window.NOPOST) return clip;
+    const C = g.__post || (g.__post = (() => { g.scene.updateMatrixWorld(true); const o = {}; for (const b of ["neck", "Head", "Spine02"]) { const B = g.scene.getObjectByName(b); if (!B || !B.parent) continue;
+      const qp = new THREE.Quaternion(); B.parent.getWorldQuaternion(qp); o[b] = new THREE.Vector3(1, 0, 0).applyQuaternion(qp.invert()).normalize(); } return o; })());
+    const ang = { neck: 8, Head: 7, Spine02: POST_RUN.test(n) ? 8 : 0 }, q = new THREE.Quaternion(), c = new THREE.Quaternion();
+    for (const tr of clip.tracks) { const [b, p] = tr.name.split("."); if (p !== "quaternion" || !C[b] || !ang[b]) continue;
+      c.setFromAxisAngle(C[b], -ang[b] * Math.PI / 180); const v = tr.values = tr.values.slice(); for (let i = 0; i < v.length; i += 4) { q.fromArray(v, i).premultiply(c); q.toArray(v, i); } }
+    return clip; }
+
   function lodSel() { if (!lodOn) return; const H = cv.height || 540, k = H / (2 * Math.tan(cam.fov * Math.PI / 360));
     for (const a of ACT) { const d = a.wrap.position.distanceTo(cam.position), px = 1.82 * k / Math.max(1, d), lv = px > 170 || a === M.human ? 0 : px > 75 ? 1 : 2;
       if (a.lodLv === lv) continue; a.lodLv = lv; a.inner.traverse(o => { if (o.isMesh && o.userData.lod) o.geometry = o.userData.lod[lv]; }); } }
@@ -327,7 +338,7 @@
     inner.traverse(o => { if (o.isMesh) o.castShadow = false; }); inner.userData.cs = false;
     if (look && LOOKP[modelName]) { try { await dress(inner, modelName, look); } catch (e) { console.warn("aspecto", e); } }
     const mixer = new THREE.AnimationMixer(inner), acts = {};
-    const act = n => acts[n] || (acts[n] = mixer.clipAction(CLIPS[modelName][n] || (CLIPS[modelName][n] = clipOne(MODELS[modelName], n))));
+    const act = n => acts[n] || (acts[n] = mixer.clipAction(CLIPS[modelName][n] || (CLIPS[modelName][n] = postura(MODELS[modelName], clipOne(MODELS[modelName], n), n))));
     const toes = { R: inner.getObjectByName("RightToeBase"), L: inner.getObjectByName("LeftToeBase") }, hands = [inner.getObjectByName("RightHand"), inner.getObjectByName("LeftHand")], head = inner.getObjectByName("Head");
     return { wrap, inner, mixer, act, acts, toes, hands, head, x: 0, y: 0, h: 0, mh: 0, v: 0, Phi: 0, prevPhi: 0, one: null, oneW: 0, lean: 0, sideW: { back: 0, left: 0, right: 0 }, idleT: Math.random() * 3, live: new Set() };
   }
