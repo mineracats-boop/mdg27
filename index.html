@@ -9903,7 +9903,7 @@ function pickXI(pls, form) {
   return out;
 }
 function teamFromPL(meta, form, xi, bonus = 0) {
-  const mk = (p, role) => ({ n: shortName(p.n), full: p.n, pos: p.pos, role, ov: p.ov + bonus, st: Object.fromEntries(Object.entries(p.f).map(([k, v]) => [k, Math.min(99, v + bonus)])) });
+  const mk = (p, role) => ({ n: shortName(p.n), full: p.n, nac: p.nac, pos: p.pos, role, ov: p.ov + bonus, st: Object.fromEntries(Object.entries(p.f).map(([k, v]) => [k, Math.min(99, v + bonus)])) });
   const used = new Set(xi.map(p => p && p.k));
   const bench = (meta.pl || []).filter(p => !used.has(p.k)).sort((a, c) => c.ov - a.ov);
   const bn = [bench.find(p => p.pos === "POR"), ...bench.filter(p => p.pos !== "POR").slice(0, 8)].filter(Boolean).slice(0, 9);
@@ -12139,7 +12139,7 @@ function luOf(s) {
 const luPen = (pos, role, p) => pos === role || (p && p.n && altOf(p).includes(role)) ? 0 : (pos === "POR") !== (role === "POR") ? -25 : GROUP[pos] === GROUP[role] ? -2 : -6;
 function teamFromLU(s) {
   const c = QT[PRE.sel[s]], lu = luOf(s), byK = k => c.pl.find(p => p.k === k), F = FORMS[lu.form];
-  const mk = (p, role, b) => ({ n: shortName(p.n), full: p.n, pos: p.pos, role, ov: Math.max(20, p.ov + b), st: Object.fromEntries(Object.entries(p.f).map(([k, v]) => [k, clamp(v + b, 20, 99)])) });
+  const mk = (p, role, b) => ({ n: shortName(p.n), full: p.n, nac: p.nac, pos: p.pos, role, ov: Math.max(20, p.ov + b), st: Object.fromEntries(Object.entries(p.f).map(([k, v]) => [k, clamp(v + b, 20, 99)])) });
   const pl = lu.ord.slice(0, 11).map(byK);
   return { name: c.nombre, sh: c.sh, c1: c.c1, c2: c.c2, form: lu.form, pl: pl.map((p, i) => mk(p, F[i][0], luPen(p.pos, F[i][0], p))), bench: lu.ord.slice(11, 20).map(byK).filter(Boolean).map(p => mk(p, p.pos, 0)) };
 }
@@ -13966,18 +13966,38 @@ function fixUnavailable() {
     if (j2 >= 0) { [o[i], o[j2]] = [o[j2], o[i]]; changed = true; } } }
   return changed;
 }
+// clubes de fuera de las ligas del juego (rivales de Champions, Libertadores…): plantilla completa inventada con nombres de su país (antes salían "Ben 1", "Ben 2"…)
+const FILL_NAC = [[/Brugge|Anderlecht|Gent|Genk|Sint-Truiden|Union|Antwerp|Standard/, "Bélgica"], [/Bodø|Viking|Brann|Molde|Rosenborg/, "Noruega"], [/Fenerbah|Galatasaray|Beşikta|Besikta|Trabzon|Başak|Basak/, "Turquía"],
+  [/Shakhtar|Dynamo Kyiv|Dinamo Kiev/, "Ucrania"], [/Slavia|Sparta|Plzeň|Plzen|Jablonec/, "República Checa"], [/Slovan/, "Eslovaquia"], [/AEK|Olympiacos|Panathinaikos|PAOK/, "Grecia"], [/LASK|Salzburg|Sturm|Rapid/, "Austria"],
+  [/Celtic|Rangers|Hearts|Heart of|Aberdeen/, "Escocia"], [/Dinamo Zagreb|Hajduk|Rijeka/, "Croacia"], [/Ferencv/, "Hungría"], [/Hapoel|Maccabi/, "Israel"], [/Jagiell|Lech|Legia|Raków|Rakow/, "Polonia"],
+  [/Copenh|Midtjylland|Nordsj|AGF|Brøndby/, "Dinamarca"], [/Malmö|Mjällby|AIK|Djurg|Hammarby/, "Suecia"], [/Estrella Roja|Partizan/, "Serbia"], [/CSKA Sofia|Ludogorets/, "Bulgaria"], [/Lugano|Thun|Basel|Young Boys|Servette/, "Suiza"],
+  [/Craiova|FCSB|Cluj/, "Rumanía"], [/Pafos|APOEL|Omonia/, "Chipre"], [/Porto|Sporting CP|Braga|Benfica/, "Portugal"], [/PSV|Feyenoord|Ajax|Twente|Utrecht/, "Países Bajos"],
+  [/LDU|Barcelona SC|Independiente del Valle|Universidad Cat/, "Ecuador"], [/Peñarol|Nacional \(URU\)|Defensor/, "Uruguay"], [/Olimpia|Cerro Porte|Libertad|Guaran/, "Paraguay"], [/Universidad de Chile|Colo-Colo|O'Higgins|Católica/, "Chile"],
+  [/Atlético Nacional|Santa Fe|Junior|Millonarios|América de Cali/, "Colombia"], [/Sporting Cristal|Universitario|Alianza Lima|Melgar/, "Perú"], [/Bolívar|The Strongest/, "Bolivia"], [/Universidad Central|Caracas/, "Venezuela"],
+  [/Al[ -]|Ittihad|Hilal|Nassr|Ahli|Sadd|Shabab|Duhail|Sharjah/, "Arabia Saudí"], [/Kairat|Astana/, "Kazajistán"], [/Sabah|Qarabağ|Qarabag/, "Azerbaiyán"], [/Ulsan|Pohang|Jeonbuk|Gangwon/, "Corea del Sur"], [/Kawasaki|Yokohama|Vissel|Urawa|Kashima|Sanfrecce|Machida/, "Japón"],
+  [/Shanghai|Shandong|Beijing|Chengdu/, "China"], [/Buriram|Bangkok/, "Tailandia"], [/Johor/, "Malasia"]];
+function fillerTeam(n, s, sh) {
+  if (!Object.keys(NAMES_BY_NAC).length) PL.forEach(p => { const w = p.n.split(" "); if (w.length < 2) return; const o = NAMES_BY_NAC[p.nac] = NAMES_BY_NAC[p.nac] || { f: [], l: [] }; o.f.push(w[0]); o.l.push(w[w.length - 1]); });
+  let h = 2166136261; for (const ch of n) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; const R = () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0) % 100000) / 100000;
+  const nac = (FILL_NAC.find(([re]) => re.test(n)) || [0, ["España", "Francia", "Italia", "Portugal", "Países Bajos", "Bélgica", "Croacia", "Serbia"][Math.floor(R() * 8)]])[1];
+  const N = NAMES_BY_NAC[nac] || NAMES_BY_NAC["España"], used = new Set(), name = () => { for (let k = 0; k < 20; k++) { const x = N.f[Math.floor(R() * N.f.length)] + " " + N.l[Math.floor(R() * N.l.length)]; if (!used.has(x)) { used.add(x); return x; } } return "J. " + used.size; };
+  const mk = (role, i) => { const full = name(), ov = Math.round(clamp(s + (i < 11 ? 1 : -4) + (R() - .5) * 8, 45, 90)), st = { pac: ov, sho: ov, pas: ov, dri: ov, def: ov, phy: ov };
+    if (/DC|EI|ED/.test(role)) { st.sho += 5; st.pac += 4; st.def -= 20; } else if (/DFC|LD|LI/.test(role)) { st.def += 6; st.sho -= 15; } else if (role === "POR") { st.sho -= 30; } else { st.pas += 4; st.def -= 5; }
+    Object.keys(st).forEach(x => st[x] = clamp(st[x] + Math.round((R() - .5) * 8), 20, 95)); return { n: shortName(full), full, pos: role, role, nac, ov, st, num: i < 11 ? [1, 2, 4, 5, 3, 8, 6, 10, 7, 9, 11][i] : 12 + i }; };
+  const pal = ["#c8102e", "#1e3a8a", "#0f7a3d", "#111827", "#f59e0b", "#7c3aed", "#e5e7eb", "#0ea5e9"], c1 = pal[Math.floor(R() * pal.length)], c2 = c1 === "#e5e7eb" ? "#111827" : "#ffffff";
+  const F = FORMS["4-3-3"], pl = F.map((f, i) => mk(f[0], i)), bench = ["POR", "DFC", "LD", "MC", "MCD", "ED", "DC", "EI", "LI"].map((r, i) => mk(r, 11 + i));
+  return { name: n, sh, c1, c2, pl, bench };
+}
 function teamFor(id, user) {
   if (isNat(id)) { const n = natName(id), N = NAT[n] || { c1: "#455a8a", c2: "#fff" }, xi = natXI(n), ks = xi.map(p => p.k), sq = (user && CAR.natSq) || natAuto(n);
     const mk = (k, role) => { const p = pinfo(k), s = cps(k), d = s[1] - p.ov, pen = role === p.pos ? 0 : luPen(p.pos, role);
-      return { n: shortName(p.n), full: p.n, pos: p.pos, role, u: k, ov: Math.max(20, s[1] + pen), st: Object.fromEntries(Object.entries(p.f).map(([x, v]) => [x, clamp(v + d + pen, 20, 99)])) }; };
+      return { n: shortName(p.n), full: p.n, nac: p.nac, pos: p.pos, role, u: k, ov: Math.max(20, s[1] + pen), st: Object.fromEntries(Object.entries(p.f).map(([x, v]) => [x, clamp(v + d + pen, 20, 99)])) }; };
     const F = FORMS["4-3-3"]; return { name: n, sh: n.slice(0, 3).toUpperCase(), c1: N.c1, c2: N.c2, pl: ks.map((k, i) => mk(k, F[i][0])), bench: sq.filter(k => !ks.includes(k)).slice(0, 9).map(k => mk(k, pinfo(k).pos)) }; }
-  if (typeof id === "string") { const s = cstr(id), n = cname(id);
-    const pl = FORMS["4-3-3"].map((f, i) => ({ n: n.split(" ")[0].slice(0, 3) + " " + (i + 1), role: f[0], ov: Math.round(s), st: { pac: s, sho: s, pas: s, dri: s, def: s, phy: s } }));
-    return { name: n, sh: cshort(id), c1: "#455a8a", c2: "#ffffff", pl, bench: [] }; }
+  if (typeof id === "string") { const s = cstr(id), n = cname(id); return fillerTeam(n, s, cshort(id)); }
   const c = CL(id), order = user ? userSquad() : null, F = FORMS[user ? CAR.form : "4-3-3"];
   const ks = user ? order.slice(0, 11) : bestXI(id).map(p => p.k), bn = user ? order.slice(11, 20) : ROST[id].filter(k => !ks.includes(k)).sort((a, b) => cps(b)[1] - cps(a)[1]).slice(0, 9);
   const mk = (k, role) => { const p = pinfo(k), s = cps(k), d = s[1] - p.ov, fm = user ? Math.round((s[4] - 100) / 12 + (s[3] - 60) / 15) : 0, pen = role === p.pos ? 0 : luPen(p.pos, role);
-    return { n: shortName(p.n), full: p.n, pos: p.pos, role, u: k, num: user ? dorsalCar(k) : p.num, ov: Math.max(20, s[1] + pen + fm), st: Object.fromEntries(Object.entries(p.f).map(([x, v]) => [x, clamp(v + d + pen + fm, 20, 99)])) }; };
+    return { n: shortName(p.n), full: p.n, nac: p.nac, pos: p.pos, role, u: k, num: user ? dorsalCar(k) : p.num, ov: Math.max(20, s[1] + pen + fm), st: Object.fromEntries(Object.entries(p.f).map(([x, v]) => [x, clamp(v + d + pen + fm, 20, 99)])) }; };
   return { name: c.nombre, sh: c.sh, c1: c.c1, c2: c.c2, pl: ks.map((k, i) => mk(k, F[i] ? F[i][0] : pinfo(k).pos)), bench: bn.map(k => mk(k, pinfo(k).pos)) };
 }
 function carPlay() {
@@ -14241,7 +14261,7 @@ function carCelebra() { const c = CAR.celQ[0]; if (!c) { CT.celOn = 0; return; }
   startMatch({ teams: [T, R], humans: [{ t: 0, src: "any" }], cpuTeams: [1], diff: "Normal", halfLen: 60, tod: "Noche", celebra: { n: c.n, s: c.s, club: cname(CAR.club), capi }, onCeleb: fin, onEnd: () => "" }); }
 // presentación de un fichaje: el jugador posa solo en el césped con tu camiseta
 function carPresenta(k, after) { const T = teamFor(CAR.club, true), R = teamFor(CLUBS.findIndex((x, i) => i !== CAR.club), false), p = pinfo(k);
-  let i = T.pl.findIndex(q => q.u === k); if (i < 0) { i = 9; T.pl[9] = Object.assign({}, T.pl[9], { n: shortName(p.n), full: p.n, u: k, num: dorsalCar(k), pos: p.pos }); }
+  let i = T.pl.findIndex(q => q.u === k); if (i < 0) { i = 9; T.pl[9] = Object.assign({}, T.pl[9], { n: shortName(p.n), full: p.n, nac: p.nac, u: k, num: dorsalCar(k), pos: p.pos }); }
   if (!useNewEngine({})) return after && after();
   startMatch({ teams: [T, R], humans: [{ t: 0, src: "any" }], cpuTeams: [1], diff: "Normal", halfLen: 60, tod: "Día", celebra: { tipo: "presenta", n: p.n, club: cname(CAR.club), num: dorsalCar(k), capi: i }, onCeleb: () => after && after(), onEnd: () => "" }); }
 // trofeos de la vitrina (imágenes de trofeos inventados, sin réplicas de los reales)
@@ -15618,7 +15638,7 @@ function lusOf(id) {   // { form, ord: [k…] } del equipo id (QT); si no hay, l
 }
 function qtTeamLU(id) {   // equipo para el partido según su alineación guardada
   const c = qtBy(id), lu = lusOf(id), F = FORMS[lu.form], byK = k => c.pl.find(p => p.k === k);
-  const mk = (p, role, b) => ({ n: shortName(p.n), full: p.n, pos: p.pos, role, ov: Math.max(20, p.ov + b), st: Object.fromEntries(Object.entries(p.f).map(([k, v]) => [k, clamp(v + b, 20, 99)])) });
+  const mk = (p, role, b) => ({ n: shortName(p.n), full: p.n, nac: p.nac, pos: p.pos, role, ov: Math.max(20, p.ov + b), st: Object.fromEntries(Object.entries(p.f).map(([k, v]) => [k, clamp(v + b, 20, 99)])) });
   return { name: c.nombre, sh: c.sh, c1: c.c1, c2: c.c2, form: lu.form, pl: lu.ord.slice(0, 11).map(byK).map((p, i) => mk(p, F[i][0], luPen(p.pos, F[i][0], p))), bench: lu.ord.slice(11, 20).map(byK).filter(Boolean).map(p => mk(p, p.pos, 0)) };
 }
 // editor a pantalla completa para un equipo (torneos): al terminar llama a then()

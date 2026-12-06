@@ -233,7 +233,7 @@
     if (w.length === 2 && ["júnior", "junior", "jr"].includes(l)) return w[0] + " Jr."; let i = w.length - 1; while (i > 0 && NPART.has(w[i - 1].toLowerCase())) i--; return w.slice(i).join(" "); };
   // cuerpos nuevos (dic 2026): 8 genéricos rectos y con caras realistas. Los códigos antiguos de looks.txt (cv1..cv5) pasan al cuerpo nuevo de su mismo tono de piel;
   // la nacionalidad afina: Asia → cv11, mundo árabe → cv12, Latinoamérica → cv13 (si su tono encaja)
-  const NEWB = { cv1: ["cv6", "cv9"], cv2: ["cv7", "cv13"], cv3: ["cv8", "cv12"], cv4: ["cv10", "cv8"], cv5: ["cv9", "cv6"] };
+  const NEWB = { cv1: ["cv6", "cv9"], cv2: ["cv7", "cv6", "cv7", "cv13"], cv3: ["cv8", "cv13"], cv4: ["cv10", "cv8"], cv5: ["cv9", "cv6"] };
   const NAC_AS = /jap|core|china|corea|vietn|tailand|indones|filip|uzbek|kazaj/i, NAC_AR = /marrue|argel|tún|tun|egip|arabia|saud|catar|qatar|irak|siria|jordan|líban|liban|emirat|kuwait|oman|omán|bahr|palest|libia|ir[aá]n/i,
     NAC_LA = /argent|urug|chile|colomb|m[eé]xic|per[uú]|venez|paragu|ecuad|bolivi|costa rica|hondur|guatem|panam|salvador|cuba|dominic/i, NAC_AF = /nigeria|ghana|camer|senegal|costa de marfil|mal[ií]|guinea|congo|angola|gamb|burkina|togo|ben[ií]n|zambia|zimb|keni|etiop|sud[aá]n|cabo verde|mozamb|sierra|liberia|gab[oó]n|jamaica|hait/i;
   const bodyFor = (m, nac, h) => { const n = String(nac || ""); if (!NEWB[m]) return m;   // looks ya hechos con los cuerpos nuevos: se respetan
@@ -244,7 +244,7 @@
     const s = name && (LOOKS[name + "@" + team] || LOOKS[name]), hh = hshL(name || "x");
     if (s) { const [m, h, c, b] = String(s).split("|"); return { m: bodyFor(m, nac, hh), h: h && h !== "-" ? h : null, c: +c || 0, b: b && b !== "-" ? b : null }; }
     let h = hshL(name || Math.random()); const nx = k => { const v = h % k; h = Math.floor(h / k) ^ (h * 2654435761 >>> 7); h >>>= 0; return v; };
-    const n = String(nac || ""), tone = NAC_AF.test(n) ? ["cv10", "cv8", "cv8"][nx(3)] : NAC_AS.test(n) ? "cv11" : NAC_AR.test(n) ? "cv12" : NAC_LA.test(n) ? ["cv13", "cv7", "cv6", "cv8"][nx(4)] : n ? ["cv6", "cv9", "cv7", "cv6", "cv9", "cv8", "cv10", "cv13"][nx(8)] : ["cv6", "cv7", "cv8", "cv9", "cv10", "cv11", "cv12", "cv13"][nx(8)];
+    const n = String(nac || ""), tone = NAC_AF.test(n) ? ["cv10", "cv8", "cv8"][nx(3)] : NAC_AS.test(n) ? "cv11" : NAC_AR.test(n) ? "cv12" : NAC_LA.test(n) ? ["cv13", "cv7", "cv6", "cv8"][nx(4)] : /Francia|Inglaterra|P\. Bajos|Países Bajos|Bélgica|Suiza|Alemania|Suecia|Portugal/.test(n) ? ["cv6", "cv9", "cv7", "cv6", "cv8", "cv10", "cv10", "cv13"][nx(8)] : n ? ["cv6", "cv9", "cv7", "cv6", "cv9", "cv7", "cv6", "cv7", "cv13"][nx(9)] : ["cv6", "cv6", "cv7", "cv7", "cv9", "cv6", "cv7", "cv13", "cv8", "cv10", "cv9", "cv12"][nx(12)];   // sin nacionalidad: mezcla de un equipo europeo típico (antes 1 de cada 8 salía asiático y 2 de cada 8 negros)
     const m = tone, hr = nx(100), hair = hr < (m === "cv11" ? 97 : 88) ? "h" + String(1 + nx(19)).padStart(2, "0") : hr < 97 ? "r1" : null;
     const col = m === "cv6" || m === "cv9" ? [0, 1, 2, 3, 3, 4, 5, 6, 7][nx(9)] : m === "cv8" || m === "cv10" ? [0, 0, 1][nx(3)] : [0, 1, 1, 2][nx(4)];
     const br = nx(100), b = br < (m === "cv11" ? 85 : 45) ? null : br < 72 ? "b3" : br < 88 ? "b1" : br < 95 ? "b2" : "b4";
@@ -390,7 +390,7 @@
       if (!S0) { if (R[1] === "fwd") { st.sho += 8; st.pac += 5; st.def -= 15; } if (R[1] === "def") { st.def += 8; st.sho -= 15; } }
       if (t === 1 && window.ST_RD) for (const kk in st) st[kk] = clamp(st[kk] + window.ST_RD, 30, 99);
       if (EMB && EMB.cpu && EMB.cpu.includes(t)) { const k = { "Fácil": -4, "Normal": 0, "Difícil": 3, "Leyenda": 6 }[EMB.diff] || 0; for (const kk in st) st[kk] = clamp(st[kk] + k, 30, 99); }
-      Object.assign(a, { model: mdl, look: lk, t, i, role, cat: gkk ? "gk" : R[1], fb: !!R[2], base: { d: R[0], w: widths[i] != null ? widths[i] : .5 }, gk: gkk, name: d ? d.n : NAMES[t][i], u: d ? d.u : null, num: [1, 3, 4, 5, 2, 8, 6, 10, 11, 9, 7][i],
+      Object.assign(a, { model: mdl, look: lk, t, i, role, cat: gkk ? "gk" : R[1], fb: !!R[2], base: { d: R[0], w: widths[i] != null ? widths[i] : .5 }, gk: gkk, name: d ? d.n : NAMES[t][i], u: d ? d.u : null, num: numb,   /* el mismo dorsal que lleva en la camiseta */
         st, ai: { t: Math.random() * .5, run: null, tgt: null }, dr: { plan: null, lastT: -9, loose: 0, lastFoot: "R" }, down: 0 });
       P.push(a);
     }
@@ -1159,7 +1159,7 @@
     const run = q.v > 2.5 && !(q === M.human && (!lastI.dir || lastI.m < .35)) ? q.v : q.v * .4, lead = k === "thru" ? Ta : Ta * .9;
     let tx = q.x + Math.cos(q.mh) * run * lead, ty = q.y + Math.sin(q.mh) * run * lead;
     if (k === "thru") { const sp = thruSpot(p, q); if (sp) { tx = sp.x; ty = sp.y; } else { tx += M.dirOf[p.t] * 3; } }
-    tx = clamp(tx, 1, L - 1); ty = clamp(ty, 1, W - 1);
+    tx = clamp(tx, 2.5, L - 2.5); ty = clamp(ty, 2.5, W - 2.5);   // el destino del pase nunca pegado a la línea (se iban fuera)
     requestKick(p, { k: k === "lob" ? "cross" : k, p: pw, to: q, tx, ty, tz: k === "lob" || k === "cross" ? (prog(p.t, tx) > .8 ? 1.7 : .8) : 0 });
     q.ai.recv = { at: simT, x: tx, y: ty };
     // pared: el que pasa (máquina) sigue la jugada y se desmarca hacia delante para recibir la devolución
@@ -1311,6 +1311,12 @@
       if (dG < SR && Math.cos(ang) > .4) { const blocked = laneRisk(p, gx, W / 2, t), chance = (1 - dG / SR) * 1.55 - blocked * .2 + (press < 2 ? -.15 : 0);
         if (chance > .45 || (dG < SR * .48 && chance > .2) || Math.random() < chance * .25) { const side = Math.random() < .5 ? -1 : 1, fin = dG > SR * .52 && Math.random() < .5;
           requestKick(p, { k: "shot", p: clamp(.45 + dG * .015 + Math.random() * .2, .3, .9), fin, tx: gx + M.dirOf[t] * .2, ty: W / 2 + side * GW / 2 * (.2 + Math.random() * .66), press: press < 1.5 ? .1 : 0 }); return C; } }
+      // pegado a la línea de fondo: centra o la da atrás (antes se iba con el balón fuera)
+      const pgx = prog(t, p.x), wide = Math.abs(p.y - W / 2) > 14;
+      if (!STREET && pgx > .87 && wide) { const tgt = team(t).filter(q => !q.gk && q !== p && prog(t, q.x) > .74 && Math.abs(q.y - W / 2) < 13).sort((a, b) => openness(b, t) - openness(a, t))[0];
+        if (tgt && Math.random() < .8) { passTo(p, tgt, "cross", .7); return C; }
+        const back = team(t).filter(q => !q.gk && q !== p && q.down <= 0 && prog(t, q.x) < pgx - .02 && dist(q, p) > 5 && dist(q, p) < 26).sort((a, b) => (openness(b, t) - passRisk(p, b.x, b.y) * 2) - (openness(a, t) - passRisk(p, a.x, a.y) * 2))[0];
+        if (back) { passTo(p, back, "pass", .55); return C; } }
       // centro desde la banda en el último tercio
       if (prog(t, p.x) > .76 && Math.abs(p.y - W / 2) > 18 && Math.random() < .6) { const tgt = team(t).filter(q => !q.gk && q !== p && prog(t, q.x) > .78 && Math.abs(q.y - W / 2) < 12).sort((a, b) => openness(b, t) - openness(a, t))[0];
         if (tgt) { passTo(p, tgt, "cross", .7); const z = M.pass ? null : null; return C; } }
@@ -1327,12 +1333,13 @@
         { const crowd = team(1 - t).filter(o => Math.hypot(o.x - p.x, o.y - p.y) < 13).length, far = Math.abs(q.y - p.y); if (crowd >= 3 && far > W * .4 && op > 5) { s += 1.6 + (crowd - 3) * .5; if (d > 26) k = "lob"; } }   // cambio de juego al lado débil
         if (s > bs) { bs = s; best = [q, k]; } }
       const dribT = simT - (p.ai.gotT || simT);
-      if (best && (wallP || press < 3 || bs > 1.8 || (dribT > 1.8 && bs > .9) || Math.random() < .12)) { passTo(p, best[0], best[1], .5 + Math.random() * .2); return C; }
+      if (best && (wallP || press < 3.5 || bs > 1.5 || (dribT > 1.1 && bs > .3) || (dribT > 2.2 && bs > -1) || Math.random() < .18)) { passTo(p, best[0], best[1], .5 + Math.random() * .2); return C; }
     }
     // conducir: hacia la portería, apartándose del rival más cercano
     let dirx = M.dirOf[t], diry = (W / 2 - p.y) / 60;
     for (const o of team(1 - t)) { const dx = p.x - o.x, dy = p.y - o.y, d = Math.hypot(dx, dy); if (d < 6 && d > .1) { dirx += dx / d * (6 - d) * .25; diry += dy / d * (6 - d) * .35; } }
-    if (p.y < 6) diry += (6 - p.y) * .35; else if (p.y > W - 6) diry -= (p.y - (W - 6)) * .35;   // no conducir hacia la banda: se sale
+    if (p.y < 7) diry += (7 - p.y) * (p.y < 3 ? 1.1 : .5); else if (p.y > W - 7) diry -= (p.y - (W - 7)) * (p.y > W - 3 ? 1.1 : .5);   // no conducir hacia la banda: se sale
+    if (!STREET) { const toLine = M.dirOf[t] > 0 ? L - p.x : p.x; if (toLine < 9 && Math.abs(p.y - W / 2) > GW / 2 + 4) { dirx *= clamp((toLine - 3) / 6, -.6, 1); diry += Math.sign(W / 2 - p.y) * (9 - toLine) * .3; if (toLine < 5) p.ai.t = Math.min(p.ai.t, .05); } }   // cerca de la línea de fondo: se va hacia dentro y decide ya
     if (STREET) { const m = 4.5, k = .9; if (p.y < m) diry += (m - p.y) * k; else if (p.y > W - m) diry -= (p.y - (W - m)) * k;   // jaula: se separa de las paredes en vez de ir pegado a ellas
       if (Math.abs(p.y - W / 2) > GW / 2) { if (p.x < m) dirx += (m - p.x) * k; else if (p.x > L - m) dirx -= (p.x - (L - m)) * k; } }
     { const d0 = nearestDef(p); if (d0 && dist(d0, p) < 2.6 && !p.one && simT - (p.skillT || -9) > 2.5 && Math.random() < dt * (.13 + Math.max(0, p.st.dri - 74) * .035)) {   // la máquina también regatea (más los buenos regateadores)
@@ -1508,8 +1515,8 @@
     gkS[0] = { mode: "idle" }; gkS[1] = { mode: "idle" };
     const atk = t, def = 1 - t, gd = opp(atk);
     // colocación general de los dos equipos
-    for (const p of P) { const h = homePos(p); p.x = h.x; p.y = h.y; p.wall = false; } M.fkId = (M.fkId || 0) + 1;
-    for (let tt = 0; tt < 2; tt++) { const g = GKP(tt); if (g) { g.x = own(tt) + M.dirOf[tt] * (STREET ? .8 : 1.5); g.y = W / 2; } }   // los porteros, siempre en su portería
+    for (const p of P) { p.wall = false; if (type === "throw") continue; const h = homePos(p); p.x = h.x; p.y = h.y; } M.fkId = (M.fkId || 0) + 1;   // en los saques de banda nadie se teletransporta: siguen donde estaban
+    for (let tt = 0; tt < 2; tt++) { const g = GKP(tt); if (g && type !== "throw") { g.x = own(tt) + M.dirOf[tt] * (STREET ? .8 : 1.5); g.y = W / 2; } }   // los porteros, siempre en su portería
     let taker = null;
     if (type === "kick") { ball.x = L / 2; ball.y = W / 2; placeTeam(0, p => p.gk ? null : ({ x: clamp(homePos(p).x, M.dirOf[0] > 0 ? 1 : L / 2 + 1, M.dirOf[0] > 0 ? L / 2 - 1 : L - 1), y: homePos(p).y })); placeTeam(1, p => p.gk ? null : ({ x: clamp(homePos(p).x, M.dirOf[1] > 0 ? 1 : L / 2 + 1, M.dirOf[1] > 0 ? L / 2 - 1 : L - 1), y: homePos(p).y }));
       taker = team(atk).find(q => q.cat === "fwd") || mid(atk); for (const p of team(def)) { const kr = STREET ? 3.4 : 9.6; if (Math.hypot(p.x - L / 2, p.y - W / 2) < kr - .1) { const a = Math.atan2(p.y - W / 2, p.x - L / 2); p.x = L / 2 + Math.cos(a) * kr; p.y = W / 2 + Math.sin(a) * kr; } } }
@@ -1548,7 +1555,10 @@
     const names = { kick: "SAQUE DE CENTRO", corner: "CÓRNER", throw: "SAQUE DE BANDA", goalkick: "SAQUE DE PUERTA", fk: indirect ? "FALTA (INDIRECTA)" : "FALTA", pen: "PENALTI" };
     msg(names[type] + (taker && taker.t === M.humanTeam && !taker.gk && type === "pen" ? "  ·  Stick: mueve la diana · mantén Espacio/B: potencia" : type === "pen" && (1 - atk) === M.humanTeam ? "  ·  Tu portero: stick a izquierda o derecha (vale hasta que golpea)" : taker && taker.t === M.humanTeam && !taker.gk ? (type === "fk" && !indirect && Math.hypot(gd - ball.x, W / 2 - ball.y) < 35 ? "  ·  Stick: diana · Espacio/B: potencia · al tirar, stick = efecto" : type === "pen" || type === "fk" ? "  ·  Espacio/B tirar · J/A pasar" : type === "corner" ? "  ·  J/A en corto · L/X o Espacio/B: centro al área" : "  ·  J/A sacar") : type === "goalkick" && atk === M.humanTeam ? "  ·  J/A en corto · L/X en largo" : ""), type === "kick" ? 2.2 : 1.8); camSnap = true;
     if (type !== "kick" && type !== "throw" && type !== "goalkick") whistle(1);
+    if (type !== "throw") setFade();   // fundido corto: los jugadores se colocan sin verse el "salto"
   }
+  function setFade() { if (window.STEP) return; let f = document.getElementById("setfade"); if (!f) { f = document.createElement("div"); f.id = "setfade"; f.style.cssText = "position:fixed;inset:0;background:#000;pointer-events:none;z-index:40;opacity:0"; document.body.appendChild(f); }
+    f.style.transition = "none"; f.style.opacity = "1"; void f.offsetWidth; f.style.transition = "opacity .55s ease-out .08s"; f.style.opacity = "0"; }
   // ejecutar el balón parado: humano con los botones, IA tras una pausa
   function wallJump(p) { const wl = M.wallP || []; M.wallP = null; const fid = M.fkId; later(3, () => { if (M.fkId === fid) for (const w of wl) w.wall = false; }); const t0w = simT, jw = () => { if (!(M.shot && M.shot.p === p && M.shot.t > t0w)) { if (simT - t0w < 4) later(.04, jw); return; } for (const w of wl) if (!w.one && w.down <= 0 && dist(w, ball) < 12) startOne(w, "SoccerHeader", { ts: 1.7, t0: .95, end: 1.7, rootScale: 0, h0: w.h, fadeIn: .05 }); }; later(.1, jw); }
   // diana de las faltas y los penaltis (como en DLS)
@@ -1571,7 +1581,7 @@
         $("#pw").style.display = charge ? "block" : "none"; if (charge) $("#pw i").style.width = (charge.p * 100) + "%";
       } else if (I.passD || I.lobD || I.shootD || I.thruD) go = { k: I.lobD || I.shootD ? "lob" : I.thruD ? "thru" : "pass", p: .6, dir: I.dir, my: I.my, mx: I.mx };   // PASE = en corto · CENTRO o TIRO = centro al área
     } else if (humanGK && wait > .5 && wait < 6) { if (I.passD || I.thruD) go = { k: "pass", dir: I.dir }; else if (I.lobD || I.shootD) go = { k: "lob", dir: I.dir }; }
-    else if (!human && wait > (s.type === "kick" ? .9 : s.type === "throw" ? 1.9 : s.type === "goalkick" ? 1.6 : 1.4)) go = { ai: true };
+    else if (!human && wait > (s.type === "kick" ? 1.5 : s.type === "throw" ? 2.4 : s.type === "goalkick" ? 2.3 : s.type === "pen" ? 2.2 : 2.6)) go = { ai: true };   // la IA espera un poco más: da tiempo a ver la jugada y a colocarse
     if (!go) return;
     M.phase = "play"; M.set = null; $("#pw").style.display = "none"; aimMesh.visible = false; if (s.type === "kick") whistle(1);
     const t = s.t, gx = opp(t);
@@ -1623,6 +1633,7 @@
     if (DR) { if (!ball.inNet && (ball.x < -BR || ball.x > L + BR || ball.y < -BR || ball.y > W + BR)) drOut(); return; }
     if (STREET || M.so || M.phase !== "play" || ball.hold || ball.inNet) return;
     const lt = M.last ? M.last.t : 0;
+    if (window.OUTLOG && (ball.y < -BR || ball.y > W + BR || ball.x < -BR || ball.x > L + BR)) window.OUTLOG.push({ t: lt, pass: M.pass ? M.pass.k : null, shot: !!(M.shot && simT - M.shot.t < 4), own: !!M.owner, last: M.last ? M.last.role : null, x: +ball.x.toFixed(0), y: +ball.y.toFixed(0), age: M.pass ? +(simT - M.pass.at).toFixed(1) : null });
     if (M.throwT && simT - M.throwT < .5) return;   // el balón acaba de salir de las manos en el saque de banda: aún no cuenta como fuera
     if (ball.y < -BR || ball.y > W + BR) { M.phase = "stop"; const x = ball.x, y = ball.y < 0 ? 0 : W; later(0.7, () => startSet("throw", 1 - lt, clamp(x, 1, L - 1), y)); return; }
     if (ball.x < -BR || ball.x > L + BR) { if (Math.abs(ball.y - W / 2) < GW / 2 && ball.z < GH) return;
@@ -1810,7 +1821,7 @@
   const ACT = P.concat(OFF); for (const a of ACT) { a.bones = []; a.inner.traverse(o => { if (o.isBone) a.bones.push(o); }); }
   /* ---------- banquillo y cambios (máximo 5); la IA cambia a los cansados en la segunda parte ---------- */
   const BN = [["Arenas", "Bueno", "Cordero", "Escobar", "Fuentes", "Galán", "Herrera"], ["Ekström", "Fofana", "Grünberg", "Ishikawa", "Kowalski", "Lindgren", "Novak"]];
-  TEAMS.forEach((T, t) => { const src = EMB && EMB.teams[t].bench; T.bench = (src && src.length ? src : BN[t].map((n, i) => ({ n, role: i === 0 ? "POR" : ["DFC", "MC", "MC", "DC", "ED", "LI"][i - 1] }))).map((d, i) => Object.assign({ num: 12 + i, used: false }, d)); T.subs = 0; });
+  TEAMS.forEach((T, t) => { const src = EMB && EMB.teams[t].bench; T.bench = (src && src.length ? src : BN[t].map((n, i) => ({ n, role: i === 0 ? "POR" : ["DFC", "MC", "MC", "DC", "ED", "LI"][i - 1] }))).map((d, i) => Object.assign({}, d, { num: d.num || 12 + i, used: false })); T.subs = 0; });
   // jugadores sustituidos: salen andando por la banda más cercana y luego desaparecen
   const LEAVE = [];
   function leaveStep(dt) { for (let i = LEAVE.length - 1; i >= 0; i--) { const a = LEAVE[i]; a.leaveT += dt; const ty = a.y < W / 2 ? -2.2 : W + 2.2, dy = ty - a.y;
