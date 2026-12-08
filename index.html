@@ -7962,6 +7962,7 @@ const CFG = [
   { k: "music", lab: "Música", sub: "Volumen de la música de menús", type: "range" },
   { k: "sfx", lab: "Efectos", sub: "Volumen de los efectos de sonido", type: "range" },
   { k: "vibra", lab: "Vibración", sub: "Vibración del mando y del móvil", type: "bool" },
+  { k: "motor28", lab: "Motor del partido", sub: "MDG 28 (en pruebas): el partido nuevo hecho en Unity, con mejores gráficos y movimientos. Clásico: el motor de siempre", type: "list", opts: ["Clásico", "MDG 28"] },
   { k: "carga", lab: "Carga del partido", sub: "Rápida: menos cuerpos distintos y el partido empieza mucho antes (recomendada en móvil)", type: "list", opts: ["Rápida", "Completa"] },
   { k: "quality", lab: "Calidad gráfica", sub: "Baja ahorra batería en móviles", type: "list", opts: ["Baja", "Media", "Alta"] },
   { k: "lang", lab: "Idioma", sub: "Más idiomas próximamente", type: "list", opts: ["Español"] },
@@ -9996,8 +9997,11 @@ function teamKits(T) {
   if (T.kitPat != null) { const d = [-1, 0, 4, 3, 2][T.kitPat] ?? -1; return [{ d, c1: T.c1, c2: T.c2, sh: T.c3 || T.c2 }, { d: -1, c1: lum(T.c1) > .6 ? "#1b1f3a" : "#f4f4f4", c2: T.c1, sh: lum(T.c1) > .6 ? "#1b1f3a" : "#f4f4f4" }]; }
   return T.kits || kitOf(T.name, T.c1, T.c2);
 }
+// MDG 28: el partido de Unity (WebGL) dentro de MDG 27. No se usa en ejercicios, online, eliminatorias ni con dos jugadores en el mismo aparato
+function useU28(cfg) { const quiere = settings.motor28 === "MDG 28" || /[?&]mdg28=1/.test(location.search); if (!quiere || cfg.__noU || cfg.drill || cfg.knockout || cfg.net || (cfg.humans || []).length > 1) return false; try { return !!document.createElement("canvas").getContext("webgl2"); } catch (e) { return false; } }
 function startNew(cfg) {
-  const fr = document.createElement("iframe"); fr.id = "m2"; fr.src = "motor/index.html?embed=1" + (settings.carga === "Completa" ? "" : "&ligero=1"); fr.allow = "gamepad; fullscreen; autoplay";
+  const U28 = useU28(cfg);
+  const fr = document.createElement("iframe"); fr.id = "m2"; fr.src = U28 ? "motor28/index.html?embed=1" : "motor/index.html?embed=1" + (settings.carga === "Completa" ? "" : "&ligero=1"); fr.allow = "gamepad; fullscreen; autoplay";
   fr.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9999;background:#050a14"; document.body.appendChild(fr);
   document.body.classList.add("inmatch"); MATCH_ON = true;
   const qtC = T => typeof QT !== "undefined" ? QT.find(c => c.nombre === T.name) : null;
@@ -10005,8 +10009,12 @@ function startNew(cfg) {
   const data = { teams: cfg.teams.map(T => { const c = qtC(T); return { name: T.name, sh: T.sh, c1: T.c1, c2: T.c2, crest: (() => { try { return crestSVG(T.name, T.sh, T.c1, T.c2); } catch (e) { return null; } })(), kits: teamKits(T), pl: T.pl.map(pd(T, c)), bench: (T.bench || []).map(pd(T, c)) }; }).map(dorsalesRellenar),
     human: cfg.humans && cfg.humans[0] ? cfg.humans[0].t : 0, cpu: cfg.cpuTeams || [], diff: cfg.diff, halfLen: cfg.halfLen, tod: cfg.tod || "Auto", padmap: store.get("padmap", {}), weather: cfg.weather === undefined ? undefined : cfg.weather, padKind: typeof padType !== "undefined" ? padType : "xbox", drill: cfg.drill || null, drillSpec: cfg.drillSpec || null, knockout: !!cfg.knockout, lock: cfg.lock || null };
   if (cfg.celebra) data.celebra = cfg.celebra; if (cfg.charla) data.charla = 1;
+  // si el partido de Unity no arranca (aparato sin memoria, error de carga…), se juega con el motor de siempre
+  let listo = false; const volverClasico = () => { if (listo) return; listo = true; removeEventListener("message", onMsg); fr.remove(); document.body.classList.remove("inmatch"); MATCH_ON = false; toast("Partido con el motor clásico"); startNew(Object.assign({}, cfg, { __noU: true })); };
+  if (U28) setTimeout(() => { if (!listo) volverClasico(); }, 150000);
   const onMsg = e => { if (e.source !== fr.contentWindow) return; const d = e.data || {};
-    if (d.type === "mdg27ready") fr.contentWindow.postMessage({ type: "mdg27cfg", cfg: data }, "*");
+    if (d.type === "mdg28error") { volverClasico(); return; }
+    if (d.type === "mdg27ready") { listo = true; fr.contentWindow.postMessage({ type: "mdg27cfg", cfg: data }, "*"); }
     if (d.type === "mdg27celeb") { removeEventListener("message", onMsg); fr.remove(); document.body.classList.remove("inmatch"); MATCH_ON = false; if (cfg.onCeleb) cfg.onCeleb(); return; }
     if (d.type === "mdg27end" || d.type === "mdg27quit") { removeEventListener("message", onMsg); fr.remove(); document.body.classList.remove("inmatch"); MATCH_ON = false; setTimeout(() => fr.focus && window.focus(), 0);
       if (d.type === "mdg27quit") { if (cfg.drill && cfg.onAbandon) cfg.onAbandon(); return; }

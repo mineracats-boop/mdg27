@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,height=device-height,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>MDG 28 · Partido</title>
+<style>
+html,body{margin:0;height:100%;background:#050a14;overflow:hidden;touch-action:none}
+#c{width:100%;height:100%;display:block;outline:none}
+#l{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;font:600 18px system-ui,sans-serif;background:#050a14}
+#b{width:min(60vw,360px);height:8px;border-radius:4px;background:#1c2740;overflow:hidden}#b i{display:block;height:100%;width:0;background:#f2d21b}
+</style></head>
+<body><canvas id="c" tabindex="-1"></canvas>
+<div id="l"><div>Cargando el partido…</div><div id="b"><i></i></div></div>
+<script src="Build/mdg28.loader.js"></script>
+<script>
+// MDG 28: partido de Unity dentro de MDG 27. Si no puede cargar, avisa a la web para jugar con el motor clásico.
+(function () {
+  var c = document.getElementById("c");
+  function fallo(m) { try { parent.postMessage({ type: "mdg28error", msg: String(m) }, "*"); } catch (e) {} document.querySelector("#l div").textContent = "No se ha podido cargar el partido."; }
+  if (typeof createUnityInstance !== "function") return fallo("sin cargador");
+  createUnityInstance(c, {
+    dataUrl: "Build/mdg28.data.unityweb", frameworkUrl: "Build/mdg28.framework.js.unityweb", codeUrl: "Build/mdg28.wasm.unityweb",
+    streamingAssetsUrl: "StreamingAssets", companyName: "Rocket Jam", productName: "MDG 28", productVersion: "1.0",
+    matchWebGLToCanvasSize: true, devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5)
+  }, function (p) { document.querySelector("#b i").style.width = Math.round(p * 100) + "%"; })
+  .then(function (u) { window.unityInstance = u; document.getElementById("l").remove(); c.focus(); })
+  .catch(fallo);
+})();
+</script></body></html>

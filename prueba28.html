@@ -1,0 +1,7 @@
+<!DOCTYPE html><html><body style="margin:0"><iframe id="f" src="/motor28/index.html?embed=1" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+window.LOG=[];
+const pl=(n)=>Array.from({length:11},(_,i)=>({n:n+" "+(i+1),role:["POR","LI","DFC","DFC","LD","MC","MCD","MC","EI","DC","ED"][i],ov:75,num:i+1,st:{pac:75,sho:75,pas:75,dri:75,def:70,phy:75}}));
+const cfg={teams:[{name:"Cádiz CF",sh:"CAD",c1:"#f2d21b",c2:"#1d3a8a",kits:[{c1:"#f2d21b",c2:"#1d3a8a",sh:"#1d3a8a"},{c1:"#fff",c2:"#000",sh:"#fff"}],pl:pl("Cad")},{name:"Real Betis",sh:"BET",c1:"#0b8f3a",c2:"#fff",kits:[{c1:"#0b8f3a",c2:"#fff",sh:"#ffffff"}],pl:pl("Bet")}],human:-1,halfLen:20};
+addEventListener("message",e=>{LOG.push(e.data&&e.data.type);if(e.data.type==="mdg27ready")document.getElementById("f").contentWindow.postMessage({type:"mdg27cfg",cfg},"*");if(e.data.type==="mdg27end")window.RES=e.data.r;});
+</script></body></html>
