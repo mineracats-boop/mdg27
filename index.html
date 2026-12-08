@@ -7962,7 +7962,7 @@ const CFG = [
   { k: "music", lab: "Música", sub: "Volumen de la música de menús", type: "range" },
   { k: "sfx", lab: "Efectos", sub: "Volumen de los efectos de sonido", type: "range" },
   { k: "vibra", lab: "Vibración", sub: "Vibración del mando y del móvil", type: "bool" },
-  { k: "motor28", lab: "Motor del partido", sub: "MDG 28 (en pruebas): el partido nuevo hecho en Unity, con mejores gráficos y movimientos. Clásico: el motor de siempre", type: "list", opts: ["Clásico", "MDG 28"] },
+  { k: "motor28", lab: "Motor del partido", sub: "MDG 28: el partido nuevo hecho en Unity, con mejores gráficos y movimientos. Clásico: el motor de siempre (más ligero para móviles antiguos)", type: "list", opts: ["MDG 28", "Clásico"] },
   { k: "carga", lab: "Carga del partido", sub: "Rápida: menos cuerpos distintos y el partido empieza mucho antes (recomendada en móvil)", type: "list", opts: ["Rápida", "Completa"] },
   { k: "quality", lab: "Calidad gráfica", sub: "Baja ahorra batería en móviles", type: "list", opts: ["Baja", "Media", "Alta"] },
   { k: "lang", lab: "Idioma", sub: "Más idiomas próximamente", type: "list", opts: ["Español"] },
@@ -9998,7 +9998,7 @@ function teamKits(T) {
   return T.kits || kitOf(T.name, T.c1, T.c2);
 }
 // MDG 28: el partido de Unity (WebGL) dentro de MDG 27. No se usa en ejercicios, online, eliminatorias ni con dos jugadores en el mismo aparato
-function useU28(cfg) { const quiere = settings.motor28 === "MDG 28" || /[?&]mdg28=1/.test(location.search); if (!quiere || cfg.__noU || cfg.drill || cfg.knockout || cfg.net || (cfg.humans || []).length > 1) return false; try { return !!document.createElement("canvas").getContext("webgl2"); } catch (e) { return false; } }
+function useU28(cfg) { const quiere = settings.motor28 !== "Clásico" || /[?&]mdg28=1/.test(location.search); if (!quiere || cfg.__noU || cfg.drill || cfg.knockout || cfg.net || (cfg.humans || []).length > 1) return false; try { return !!document.createElement("canvas").getContext("webgl2"); } catch (e) { return false; } }
 function startNew(cfg) {
   const U28 = useU28(cfg);
   const fr = document.createElement("iframe"); fr.id = "m2"; fr.src = U28 ? "motor28/index.html?embed=1" : "motor/index.html?embed=1" + (settings.carga === "Completa" ? "" : "&ligero=1"); fr.allow = "gamepad; fullscreen; autoplay";
